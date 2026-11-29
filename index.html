@@ -355,6 +355,7 @@
                                             <td :colspan="classes.length + 2" class="bg-amber-50/90 text-amber-900 p-2.5 text-center border-r border-slate-200 font-semibold border-y border-amber-200">
                                                 <div class="flex items-center justify-center space-x-2">
                                                     <i data-lucide="sun" class="w-4 h-4 text-amber-600"></i>
+                                                    <span class="text-[10px] font-bold bg-amber-300/70 px-1.5 py-0.5 rounded" x-text="'Jam ke-' + (item.period || 1)"></span>
                                                     <span class="font-extrabold uppercase tracking-wide" x-text="item.title"></span>
                                                     <span class="text-xs bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded font-mono font-bold" x-text="item.timeLabel"></span>
                                                 </div>
@@ -527,7 +528,13 @@
                                                 <template x-if="!pInfo">
                                                     <span class="text-slate-300 italic text-[10px]">-</span>
                                                 </template>
-                                                <template x-if="pInfo">
+                                                <template x-if="pInfo && pInfo.type === 'MORNING_ACT'">
+                                                    <div class="bg-amber-50 -m-2 p-2">
+                                                        <div class="font-mono text-[10px] text-slate-500 mb-0.5" x-text="pInfo.timeLabel"></div>
+                                                        <div class="font-extrabold uppercase text-amber-900 text-xs" x-text="pInfo.title"></div>
+                                                    </div>
+                                                </template>
+                                                <template x-if="pInfo && pInfo.type !== 'MORNING_ACT'">
                                                     <div>
                                                         <div class="font-mono text-[10px] text-slate-500 mb-0.5" x-text="pInfo.timeLabel"></div>
                                                         <template x-if="getSlotData(day, rowItem.period, selectedClassView).teacherCode">
@@ -670,7 +677,13 @@
                                                 <template x-if="!pInfo">
                                                     <span class="text-slate-300 italic text-[10px]">-</span>
                                                 </template>
-                                                <template x-if="pInfo">
+                                                <template x-if="pInfo && pInfo.type === 'MORNING_ACT'">
+                                                    <div class="bg-amber-50 -m-2 p-2">
+                                                        <div class="font-mono text-[10px] text-slate-500 mb-0.5" x-text="pInfo.timeLabel"></div>
+                                                        <div class="font-extrabold uppercase text-amber-900 text-xs" x-text="pInfo.title"></div>
+                                                    </div>
+                                                </template>
+                                                <template x-if="pInfo && pInfo.type !== 'MORNING_ACT'">
                                                     <div>
                                                         <div class="font-mono text-[10px] text-slate-500 mb-0.5" x-text="pInfo.timeLabel"></div>
                                                         <template x-if="slots.length > 0">
@@ -1790,8 +1803,8 @@
                 "Senin": [
                     {
                         "name": "ISTIRAHAT 1",
-                        "startTime": "09:20",
-                        "endTime": "09:50"
+                        "startTime": "09:30",
+                        "endTime": "10:00"
                     }
                 ],
                 "Selasa": [
@@ -1843,7 +1856,7 @@
                     "day": "Senin",
                     "title": "Upacara Bendera",
                     "startTime": "07:15",
-                    "endTime": "08:00"
+                    "endTime": "08:10"
                 }
             ],
             breaksByDay: createDefaultBreaksByDay()
@@ -2556,13 +2569,16 @@
                     const jpDuration = Number(this.timeConfig.jpDuration) || 40;
 
                     let currentMin = timeToMinutes(this.timeConfig.kbmStartTime || "07:30");
+                    let firstPeriod = 1;
                     if (this.timeConfig.enableMorningActivities && this.timeConfig.morningActivities) {
                         const mAct = this.timeConfig.morningActivities.find(a => a.day === day);
                         if (mAct && mAct.startTime && mAct.endTime) {
                             const mStart = timeToMinutes(mAct.startTime);
                             const mEnd = timeToMinutes(mAct.endTime);
+                            firstPeriod = 2; // kegiatan pagi (upacara) mengisi Jam ke-1
                             timeline.push({
                                 type: 'MORNING_ACT',
+                                period: 1,
                                 title: mAct.title || 'Kegiatan Pagi',
                                 startTimeStr: minutesToTime(mStart),
                                 endTimeStr: minutesToTime(mEnd),
@@ -2582,7 +2598,7 @@
                         .map((b, idx) => ({ ...b, breakIndex: idx }))
                         .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
 
-                    for (let p = 1; p <= maxPeriods; p++) {
+                    for (let p = firstPeriod; p <= maxPeriods; p++) {
                         let matchedBreak = sortedBreaks.find(b => {
                             if (b._used) return false;
                             const bStart = timeToMinutes(b.startTime);
@@ -2638,7 +2654,7 @@
 
                 getDayPeriodInfo(day, period) {
                     const tl = this.getDayTimeline(day);
-                    return tl.find(item => item.type === 'PERIOD' && item.period === period) || null;
+                    return tl.find(item => (item.type === 'PERIOD' || item.type === 'MORNING_ACT') && item.period === period) || null;
                 },
 
                 getDayBreakBySlot(day, breakIdx) {
@@ -2657,7 +2673,7 @@
                     const periodBreaksMap = {};
                     let lastPeriodSeen = 0;
                     refTimeline.forEach(item => {
-                        if (item.type === 'PERIOD') {
+                        if (item.type === 'PERIOD' || item.type === 'MORNING_ACT') {
                             lastPeriodSeen = item.period;
                         } else if (item.type === 'BREAK') {
                             if (!periodBreaksMap[lastPeriodSeen]) periodBreaksMap[lastPeriodSeen] = [];
@@ -3026,7 +3042,16 @@
                 },
 
                 // Getters & Helpers
+                hasMorningActivity(day) {
+                    if (!this.timeConfig.enableMorningActivities || !this.timeConfig.morningActivities) return false;
+                    const a = this.timeConfig.morningActivities.find(x => x.day === day);
+                    return Boolean(a && a.startTime && a.endTime);
+                },
+
                 getSlotData(day, period, classId) {
+                    if (period === 1 && this.hasMorningActivity(day)) {
+                        return { teacherCode: "", subjectCode: "" };
+                    }
                     if (this.schedule && this.schedule[day] && this.schedule[day][period]) {
                         return this.schedule[day][period][classId] || { teacherCode: "", subjectCode: "" };
                     }

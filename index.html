@@ -40,48 +40,13 @@
             background: #94a3b8;
         }
 
-        /* Print CSS Rules for A4 Landscape */
+        /* Cetak: ukuran kertas (F4/Legal/A4), orientasi, dan skala muat-satu-halaman
+           dibuat dinamis oleh script (style #print-dyn-style). Berikut hanya nilai bawaan. */
+        @page { size: 330mm 215mm; margin: 8mm; }
         @media print {
-            body {
-                background: white !important;
-                color: black !important;
-                font-size: 11pt;
-            }
-            .no-print {
-                display: none !important;
-            }
-            .print-only {
-                display: block !important;
-            }
-            .print-container {
-                width: 100% !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                box-shadow: none !important;
-                border: none !important;
-            }
-            @page {
-                size: A4 landscape;
-                margin: 10mm 10mm 10mm 10mm;
-            }
-            .page-break {
-                page-break-after: always;
-            }
-            .table-print {
-                border-collapse: collapse !important;
-                width: 100% !important;
-            }
-            .table-print th, .table-print td {
-                border: 1px solid #000 !important;
-                padding: 4px 6px !important;
-                font-size: 9.5pt !important;
-                text-align: center !important;
-            }
-            .kop-surat {
-                border-bottom: 3px double #000;
-                padding-bottom: 8px;
-                margin-bottom: 12px;
-            }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .page-break { page-break-after: always; }
         }
     </style>
 </head>
@@ -182,54 +147,60 @@
                           }"
                           x-text="{synced:'Server: tersinkron', saving:'Menyimpan...', connecting:'Menghubungkan...', empty:'Server: belum ada data', offline:'Offline (data lokal)', error:'Gagal simpan'}[syncStatus]"></span>
 
-                    <!-- Rombel / Kelas Config Button -->
-                    <button type="button" @click="openRombelModal()" class="px-3 py-1.5 bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition" title="Atur Jumlah Rombel Kelas VII, VIII, IX">
-                        <i data-lucide="layers" class="w-4 h-4 text-purple-400"></i>
-                        <span class="hidden sm:inline">Rombel (<span x-text="classes.length"></span>)</span>
-                    </button>
-
-                    <!-- School Identity, Principal & Logo Button -->
-                    <button type="button" @click="openSchoolModal()" class="px-3 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition" title="Ganti Nama Satuan Pendidikan (SMP), Tahun Pelajaran, Kepala Sekolah & Logo">
-                        <i data-lucide="school" class="w-4 h-4 text-sky-400"></i>
-                        <span class="hidden md:inline">Satuan Pendidikan & Kepsek</span>
-                    </button>
-
-                    <!-- Time Config Button -->
-                    <button type="button" @click="openTimeModal()" class="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition" title="Atur Jam Pelajaran & Istirahat Per Hari">
-                        <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
-                        <span class="hidden md:inline">Waktu & Istirahat</span>
-                    </button>
-
-                    <!-- Day Mode Selector -->
-                    <div class="bg-slate-800 p-1 rounded-lg border border-slate-700 flex items-center space-x-1 text-xs">
-                        <span class="text-slate-400 font-medium px-2 hidden xl:inline">Hari:</span>
-                        <button type="button" @click="setWorkDays(5)" 
-                                :class="workDays === 5 ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-700'"
-                                class="px-2 py-1.5 rounded-md transition-all">
-                            5 Hari
+                    <!-- Dropdown: Pengaturan -->
+                    <div class="relative" x-data="{ open: false }" x-init="$watch('open', () => setTimeout(() => lucide.createIcons(), 30))" @keydown.escape.window="open = false">
+                        <button type="button" @click="open = !open" class="px-3 py-1.5 bg-slate-700/60 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition" title="Pengaturan roster">
+                            <i data-lucide="settings" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Pengaturan</span>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-70"></i>
                         </button>
-                        <button type="button" @click="setWorkDays(6)" 
-                                :class="workDays === 6 ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-700'"
-                                class="px-2 py-1.5 rounded-md transition-all">
-                            6 Hari
-                        </button>
+                        <div x-show="open" x-cloak @click.outside="open = false" x-transition.opacity.duration.100ms class="absolute right-0 mt-2 w-72 bg-slate-800 border border-slate-600 rounded-xl shadow-xl py-1.5 z-50">
+                            <button type="button" @click="open = false; openRombelModal()" class="w-full px-4 py-2.5 text-left text-xs text-slate-200 hover:bg-slate-700 flex items-center space-x-2.5">
+                                <i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>
+                                <span>Rombel Kelas (<span x-text="classes.length"></span>)</span>
+                            </button>
+                            <button type="button" @click="open = false; openSchoolModal()" class="w-full px-4 py-2.5 text-left text-xs text-slate-200 hover:bg-slate-700 flex items-center space-x-2.5">
+                                <i data-lucide="school" class="w-4 h-4 text-slate-400"></i>
+                                <span>Satuan Pendidikan & Kepsek</span>
+                            </button>
+                            <button type="button" @click="open = false; openTimeModal()" class="w-full px-4 py-2.5 text-left text-xs text-slate-200 hover:bg-slate-700 flex items-center space-x-2.5">
+                                <i data-lucide="clock" class="w-4 h-4 text-slate-400"></i>
+                                <span>Waktu & Istirahat</span>
+                            </button>
+                            <div class="border-t border-slate-700 my-1.5"></div>
+                            <div class="px-4 py-2 flex items-center justify-between">
+                                <span class="text-xs text-slate-400 font-medium">Hari efektif</span>
+                                <div class="bg-slate-900/60 p-0.5 rounded-lg border border-slate-700 flex items-center space-x-0.5 text-xs">
+                                    <button type="button" @click="setWorkDays(5)" :class="workDays === 5 ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-700'" class="px-3 py-1 rounded-md transition-all">5 Hari</button>
+                                    <button type="button" @click="setWorkDays(6)" :class="workDays === 6 ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-700'" class="px-3 py-1 rounded-md transition-all">6 Hari</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <!-- Actions -->
-                    <div class="flex items-center space-x-1.5">
-                        <button type="button" @click="exportData()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium rounded-lg flex items-center space-x-1.5 transition" title="Ekspor JSON">
-                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                            <span class="hidden xl:inline">Ekspor</span>
+                    <!-- Dropdown: Data -->
+                    <div class="relative" x-data="{ open: false }" x-init="$watch('open', () => setTimeout(() => lucide.createIcons(), 30))" @keydown.escape.window="open = false">
+                        <button type="button" @click="open = !open" class="px-3 py-1.5 bg-slate-700/60 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition" title="Ekspor, impor, dan reset data">
+                            <i data-lucide="database" class="w-4 h-4"></i>
+                            <span class="hidden sm:inline">Data</span>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-70"></i>
                         </button>
-                        <label class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium rounded-lg flex items-center space-x-1.5 cursor-pointer transition" title="Impor JSON">
-                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                            <span class="hidden xl:inline">Impor</span>
-                            <input type="file" accept=".json" class="hidden" @change="importData($event)">
-                        </label>
-                        <button type="button" @click="confirmReset()" class="px-2.5 py-1.5 bg-rose-900/40 hover:bg-rose-900/70 text-rose-200 border border-rose-700/50 text-xs font-medium rounded-lg flex items-center space-x-1 transition" title="Reset ke Default Bawaan">
-                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                            <span class="hidden xl:inline">Reset</span>
-                        </button>
+                        <div x-show="open" x-cloak @click.outside="open = false" x-transition.opacity.duration.100ms class="absolute right-0 mt-2 w-56 bg-slate-800 border border-slate-600 rounded-xl shadow-xl py-1.5 z-50">
+                            <button type="button" @click="open = false; exportData()" class="w-full px-4 py-2.5 text-left text-xs text-slate-200 hover:bg-slate-700 flex items-center space-x-2.5">
+                                <i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
+                                <span>Ekspor JSON</span>
+                            </button>
+                            <label class="w-full px-4 py-2.5 text-left text-xs text-slate-200 hover:bg-slate-700 flex items-center space-x-2.5 cursor-pointer">
+                                <i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>
+                                <span>Impor JSON</span>
+                                <input type="file" accept=".json" class="hidden" @change="importData($event); open = false">
+                            </label>
+                            <div class="border-t border-slate-700 my-1.5"></div>
+                            <button type="button" @click="open = false; confirmReset()" class="w-full px-4 py-2.5 text-left text-xs text-rose-300 hover:bg-rose-900/40 flex items-center space-x-2.5">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                <span>Reset ke Bawaan</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -305,18 +276,6 @@
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                    <button type="button" @click="openRombelModal()" class="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-300 text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm">
-                        <i data-lucide="layers" class="w-4 h-4 text-purple-600"></i>
-                        <span>Tambah / Atur Rombel</span>
-                    </button>
-                    <button type="button" @click="openSchoolModal()" class="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm">
-                        <i data-lucide="school" class="w-4 h-4 text-sky-600"></i>
-                        <span>Ganti Nama SMP & Kepsek</span>
-                    </button>
-                    <button type="button" @click="openTimeModal()" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm">
-                        <i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>
-                        <span>Atur Jam & Istirahat</span>
-                    </button>
                     <button type="button" @click="refreshData()" :disabled="refreshing" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm disabled:opacity-60" title="Muat ulang jadwal terbaru dari server">
                         <i data-lucide="refresh-cw" class="w-4 h-4 text-emerald-600" :class="refreshing ? 'animate-spin' : ''"></i>
                         <span x-text="refreshing ? 'Memuat...' : 'Refresh Data'"></span>
@@ -462,6 +421,15 @@
                             <option :value="c" x-text="'Kelas ' + c"></option>
                         </template>
                     </select>
+                    <select x-model="printPaper" @change="onPrintPref()" class="bg-slate-50 border border-slate-300 text-xs rounded-lg p-2 font-semibold text-slate-800" title="Ukuran kertas cetak">
+                        <option value="f4">F4 / Folio (215×330)</option>
+                        <option value="legal">Legal (216×356)</option>
+                        <option value="a4">A4 (210×297)</option>
+                    </select>
+                    <select x-model="printOrient" @change="onPrintPref()" class="bg-slate-50 border border-slate-300 text-xs rounded-lg p-2 font-semibold text-slate-800" title="Orientasi kertas">
+                        <option value="landscape">Lanskap</option>
+                        <option value="portrait">Potret</option>
+                    </select>
                     <button type="button" @click="triggerPrint()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg flex items-center space-x-2 shadow transition">
                         <i data-lucide="printer" class="w-4 h-4"></i>
                         <span>Cetak Roster Kelas</span>
@@ -516,47 +484,46 @@
                                     <td class="border border-slate-400 p-2 text-center font-bold bg-slate-100 text-slate-800 uppercase tracking-[0.04em] text-[10px]" x-text="rowItem.name"></td>
                                 </template>
                                 <template x-if="!rowItem.isBreak">
-                                    <td class="border border-slate-300 p-2 text-center font-bold text-slate-700" x-text="rowItem.period"></td>
+                                    <td class="border border-slate-300 p-2 text-center font-bold text-slate-900" x-text="rowItem.period"></td>
                                 </template>
 
                                 <!-- Day Columns -->
                                 <template x-for="day in activeDays" :key="day">
-                                    <td class="border border-slate-300 p-2 text-center" :class="rowItem.isBreak ? 'bg-slate-50 text-slate-700 font-semibold text-[10px]' : ''">
+                                    <td class="border border-slate-300 p-2 text-center" :class="rowItem.isBreak ? 'bg-slate-50 text-slate-900 font-semibold text-xs' : ''">
                                         <template x-if="rowItem.isBreak">
                                             <div x-data="{ bInfo: getDayBreakBySlot(day, rowItem.breakIndex) }">
                                                 <template x-if="bInfo">
                                                     <div>
                                                         <div class="font-bold text-slate-800" x-text="bInfo.name"></div>
-                                                        <div class="font-mono text-[10px] text-slate-600 mt-0.5" x-text="bInfo.startTime + ' - ' + bInfo.endTime"></div>
+                                                        <div class="jam-label font-mono text-xs font-semibold text-slate-800 mt-0.5" x-text="bInfo.startTime + ' - ' + bInfo.endTime"></div>
                                                     </div>
                                                 </template>
                                                 <template x-if="!bInfo">
-                                                    <span class="text-slate-400 italic text-[10px]">-</span>
+                                                    <span class="text-slate-500 italic text-xs">-</span>
                                                 </template>
                                             </div>
                                         </template>
                                         <template x-if="!rowItem.isBreak">
                                             <div x-data="{ pInfo: getDayPeriodInfo(day, rowItem.period) }">
                                                 <template x-if="!pInfo">
-                                                    <span class="text-slate-300 italic text-[10px]">-</span>
+                                                    <span class="text-slate-500 italic text-xs">-</span>
                                                 </template>
                                                 <template x-if="pInfo && pInfo.type === 'MORNING_ACT'">
                                                     <div class="bg-amber-50 -m-2 p-2">
-                                                        <div class="font-mono text-[10px] text-slate-500 mb-0.5" x-text="pInfo.timeLabel"></div>
+                                                        <div class="jam-label font-mono text-xs font-semibold text-slate-800 mb-0.5" x-text="pInfo.timeLabel"></div>
                                                         <div class="font-extrabold uppercase text-amber-900 text-xs" x-text="pInfo.title"></div>
                                                     </div>
                                                 </template>
                                                 <template x-if="pInfo && pInfo.type !== 'MORNING_ACT'">
                                                     <div>
-                                                        <div class="font-mono text-[10px] text-slate-500 mb-0.5" x-text="pInfo.timeLabel"></div>
-                                                        <template x-if="getSlotData(day, rowItem.period, selectedClassView).teacherCode">
+                                                        <div class="jam-label font-mono text-xs font-semibold text-slate-800 mb-0.5" x-text="pInfo.timeLabel"></div>
+                                                        <template x-if="getSlotData(day, rowItem.period, selectedClassView).subjectCode">
                                                             <div>
-                                                                <div class="font-bold text-slate-900 text-xs" x-text="getSubjectName(getSlotData(day, rowItem.period, selectedClassView).subjectCode)"></div>
-                                                                <div class="text-[11px] text-slate-600 mt-0.5" x-text="getTeacherName(getSlotData(day, rowItem.period, selectedClassView).teacherCode) + ' (' + getSlotData(day, rowItem.period, selectedClassView).teacherCode + ')'"></div>
+                                                                <div class="cell-main font-bold text-slate-900 text-sm" x-text="getSubjectName(getSlotData(day, rowItem.period, selectedClassView).subjectCode)"></div>
                                                             </div>
                                                         </template>
-                                                        <template x-if="!getSlotData(day, rowItem.period, selectedClassView).teacherCode">
-                                                            <span class="text-slate-300 italic text-[10px]">Kosong</span>
+                                                        <template x-if="!getSlotData(day, rowItem.period, selectedClassView).subjectCode">
+                                                            <span class="text-slate-500 italic text-xs">Kosong</span>
                                                         </template>
                                                     </div>
                                                 </template>
@@ -602,6 +569,15 @@
                         <template x-for="g in teachers" :key="g.code">
                             <option :value="g.code" x-text="g.code + ' - ' + g.name"></option>
                         </template>
+                    </select>
+                    <select x-model="printPaper" @change="onPrintPref()" class="bg-slate-50 border border-slate-300 text-xs rounded-lg p-2 font-semibold text-slate-800" title="Ukuran kertas cetak">
+                        <option value="f4">F4 / Folio (215×330)</option>
+                        <option value="legal">Legal (216×356)</option>
+                        <option value="a4">A4 (210×297)</option>
+                    </select>
+                    <select x-model="printOrient" @change="onPrintPref()" class="bg-slate-50 border border-slate-300 text-xs rounded-lg p-2 font-semibold text-slate-800" title="Orientasi kertas">
+                        <option value="landscape">Lanskap</option>
+                        <option value="portrait">Potret</option>
                     </select>
                     <button type="button" @click="triggerPrint()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg flex items-center space-x-2 shadow transition">
                         <i data-lucide="printer" class="w-4 h-4"></i>
@@ -665,45 +641,45 @@
                                     <td class="border border-slate-400 p-2 text-center font-bold bg-slate-100 text-slate-800 uppercase tracking-[0.04em] text-[10px]" x-text="rowItem.name"></td>
                                 </template>
                                 <template x-if="!rowItem.isBreak">
-                                    <td class="border border-slate-300 p-2 text-center font-bold text-slate-700" x-text="rowItem.period"></td>
+                                    <td class="border border-slate-300 p-2 text-center font-bold text-slate-900" x-text="rowItem.period"></td>
                                 </template>
 
                                 <!-- Day Columns -->
                                 <template x-for="day in activeDays" :key="day">
-                                    <td class="border border-slate-300 p-2 text-center" :class="rowItem.isBreak ? 'bg-slate-50 text-slate-700 font-semibold text-[10px]' : ''">
+                                    <td class="border border-slate-300 p-2 text-center" :class="rowItem.isBreak ? 'bg-slate-50 text-slate-900 font-semibold text-xs' : ''">
                                         <template x-if="rowItem.isBreak">
                                             <div x-data="{ bInfo: getDayBreakBySlot(day, rowItem.breakIndex) }">
                                                 <template x-if="bInfo">
                                                     <div>
                                                         <div class="font-bold text-slate-800" x-text="bInfo.name"></div>
-                                                        <div class="font-mono text-[10px] text-slate-600 mt-0.5" x-text="bInfo.startTime + ' - ' + bInfo.endTime"></div>
+                                                        <div class="jam-label font-mono text-xs font-semibold text-slate-800 mt-0.5" x-text="bInfo.startTime + ' - ' + bInfo.endTime"></div>
                                                     </div>
                                                 </template>
                                                 <template x-if="!bInfo">
-                                                    <span class="text-slate-400 italic text-[10px]">-</span>
+                                                    <span class="text-slate-500 italic text-xs">-</span>
                                                 </template>
                                             </div>
                                         </template>
                                         <template x-if="!rowItem.isBreak">
                                             <div x-data="{ pInfo: getDayPeriodInfo(day, rowItem.period), slots: getTeacherSlotsAt(selectedTeacherView, day, rowItem.period) }">
                                                 <template x-if="!pInfo">
-                                                    <span class="text-slate-300 italic text-[10px]">-</span>
+                                                    <span class="text-slate-500 italic text-xs">-</span>
                                                 </template>
                                                 <template x-if="pInfo && pInfo.type === 'MORNING_ACT'">
                                                     <div class="bg-amber-50 -m-2 p-2">
-                                                        <div class="font-mono text-[10px] text-slate-500 mb-0.5" x-text="pInfo.timeLabel"></div>
+                                                        <div class="jam-label font-mono text-xs font-semibold text-slate-800 mb-0.5" x-text="pInfo.timeLabel"></div>
                                                         <div class="font-extrabold uppercase text-amber-900 text-xs" x-text="pInfo.title"></div>
                                                     </div>
                                                 </template>
                                                 <template x-if="pInfo && pInfo.type !== 'MORNING_ACT'">
                                                     <div>
-                                                        <div class="font-mono text-[10px] text-slate-500 mb-0.5" x-text="pInfo.timeLabel"></div>
+                                                        <div class="jam-label font-mono text-xs font-semibold text-slate-800 mb-0.5" x-text="pInfo.timeLabel"></div>
                                                         <template x-if="slots.length > 0">
                                                             <div>
                                                                 <template x-for="s in slots" :key="s.classId">
-                                                                    <div class="my-0.5">
+                                                                    <div class="cell-main text-sm my-0.5">
                                                                         <span class="font-extrabold text-slate-900" x-text="'Kelas ' + s.classId"></span>: 
-                                                                        <span class="font-semibold text-emerald-800" x-text="getSubjectName(s.subjectCode)"></span>
+                                                                        <span class="font-semibold text-emerald-900" x-text="getSubjectName(s.subjectCode)"></span>
                                                                     </div>
                                                                 </template>
                                                                 <template x-if="slots.length > 1">
@@ -712,7 +688,7 @@
                                                             </div>
                                                         </template>
                                                         <template x-if="slots.length === 0">
-                                                            <span class="text-slate-300 italic text-[10px]">-</span>
+                                                            <span class="text-slate-500 italic text-xs">-</span>
                                                         </template>
                                                     </div>
                                                 </template>
@@ -1742,6 +1718,7 @@
 
         const ALL_DAYS_LIST = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
         const memoryFallbackStore = {};
+        const PRINT_PAPERS = { f4: { w: 215, h: 330 }, legal: { w: 216, h: 356 }, a4: { w: 210, h: 297 } };
 
         // ===== Konfigurasi Supabase (kunci publishable aman dipublikasikan; keamanan dijaga oleh RLS) =====
         const SUPABASE_URL = 'https://nzxjrvtmfulpafuabwgm.supabase.co';
@@ -2007,6 +1984,8 @@
                 selectedDayFilter: 'ALL',
                 selectedClassView: 'VII',
                 selectedTeacherView: '01',
+                printPaper: 'f4',
+                printOrient: 'landscape',
                 selectedBreakDay: 'Senin',
                 allDays: ALL_DAYS_LIST,
                 
@@ -2090,7 +2069,13 @@
                     this.ensureValidSelectedClass();
                     this.recalculateConflicts();
                     this.initSupabase();
-                    
+
+                    // Pengaturan cetak: ukuran kertas + otomatis muat satu halaman
+                    this.loadPrintPrefs();
+                    this.applyPrintStyle();
+                    window.addEventListener('beforeprint', () => this.fitPrint());
+                    window.addEventListener('afterprint', () => this.endFitPrint());
+
                     this.$watch('activeTab', () => setTimeout(() => lucide.createIcons(), 50));
                     this.$watch('showRombelModal', () => setTimeout(() => lucide.createIcons(), 50));
                     this.$watch('showSchoolModal', () => setTimeout(() => lucide.createIcons(), 50));
@@ -3552,6 +3537,87 @@
                         totalTarget,
                         status
                     };
+                },
+
+                // ===== Pengaturan cetak (F4 / Legal / A4, muat satu halaman) =====
+                loadPrintPrefs() {
+                    try {
+                        const raw = readStorageSafe('roster_print_prefs');
+                        if (!raw) return;
+                        const pr = JSON.parse(raw);
+                        if (PRINT_PAPERS[pr.paper]) this.printPaper = pr.paper;
+                        if (pr.orient === 'portrait' || pr.orient === 'landscape') this.printOrient = pr.orient;
+                    } catch (_) {}
+                },
+
+                onPrintPref() {
+                    writeStorageSafe('roster_print_prefs', JSON.stringify({ paper: this.printPaper, orient: this.printOrient }));
+                    this.applyPrintStyle();
+                },
+
+                printGeometry() {
+                    const d = PRINT_PAPERS[this.printPaper] || PRINT_PAPERS.f4;
+                    const land = this.printOrient === 'landscape';
+                    const m = 8; // margin kertas (mm)
+                    const pw = land ? d.h : d.w;
+                    const ph = land ? d.w : d.h;
+                    return { pw, ph, m, cw: pw - 2 * m, ch: ph - 2 * m };
+                },
+
+                applyPrintStyle() {
+                    const g = this.printGeometry();
+                    const layout = (p) => `
+                        ${p} .print-container{width:calc(${g.cw}mm / var(--pz,1)) !important;zoom:var(--pz,1);margin:0 !important;padding:0 !important;box-shadow:none !important;border:none !important;border-radius:0 !important;background:#fff !important;}
+                        ${p} .kop-surat{border-bottom:3px double #000;padding-bottom:4px;margin-bottom:6px !important;}
+                        ${p} .kop-surat h2,${p} .kop-surat h3{font-size:12.5pt !important;line-height:1.2 !important;margin-top:0 !important;color:#000 !important;}
+                        ${p} .kop-surat p{font-size:8.5pt !important;color:#000 !important;}
+                        ${p} .kop-surat img{height:15mm !important;}
+                        ${p} .print-container .h-16{height:12mm !important;}
+                        ${p} .print-container .mt-8{margin-top:6mm !important;}
+                        ${p} .table-print{border-collapse:collapse !important;width:100% !important;table-layout:fixed !important;margin-top:4px !important;}
+                        ${p} .table-print th,${p} .table-print td{border:1px solid #000 !important;padding:2px 3px !important;font-size:9pt !important;text-align:center !important;vertical-align:middle !important;overflow-wrap:anywhere;line-height:1.25 !important;}
+                        ${p} .table-print *{color:#000 !important;}
+                        ${p} .table-print td .-m-2{margin:-2px -3px !important;padding:2px 3px !important;}
+                        ${p} .table-print .jam-label{font-size:8.5pt !important;}
+                        ${p} .table-print .cell-main{font-size:10pt !important;}
+                        ${p} .table-print tr{break-inside:avoid;page-break-inside:avoid;}
+                    `;
+                    const css = `
+                        @page{size:${g.pw}mm ${g.ph}mm;margin:${g.m}mm;}
+                        @media print{
+                            html,body{background:#fff !important;color:#000 !important;min-height:0 !important;height:auto !important;}
+                            body{font-size:10pt;}
+                            .no-print{display:none !important;}
+                            main{max-width:none !important;padding:0 !important;margin:0 !important;}
+                            ${layout('')}
+                        }
+                        ${layout('body.print-fit')}
+                    `;
+                    let el = document.getElementById('print-dyn-style');
+                    if (!el) {
+                        el = document.createElement('style');
+                        el.id = 'print-dyn-style';
+                        document.head.appendChild(el);
+                    }
+                    el.textContent = css;
+                },
+
+                // Dipanggil sebelum cetak: ukur tinggi roster, lalu perkecil otomatis bila melebihi satu halaman
+                fitPrint() {
+                    const el = Array.from(document.querySelectorAll('.print-container')).find(e => e.offsetParent !== null);
+                    if (!el) return;
+                    const root = document.documentElement;
+                    root.style.setProperty('--pz', '1');
+                    document.body.classList.add('print-fit');
+                    const h = el.getBoundingClientRect().height;
+                    document.body.classList.remove('print-fit');
+                    const avail = this.printGeometry().ch * 96 / 25.4 * 0.985;
+                    const sc = h > avail ? Math.max(0.4, Math.floor((avail / h) * 100) / 100) : 1;
+                    root.style.setProperty('--pz', String(sc));
+                },
+
+                endFitPrint() {
+                    document.documentElement.style.removeProperty('--pz');
                 },
 
                 triggerPrint() {

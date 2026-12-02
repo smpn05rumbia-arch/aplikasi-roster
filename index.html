@@ -165,6 +165,14 @@
                         <span class="hidden sm:inline">Keluar</span>
                     </button>
 
+                    <!-- Refresh data dari server -->
+                    <button type="button" @click="refreshData()" :disabled="refreshing"
+                            class="px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition disabled:opacity-60"
+                            title="Muat ulang data jadwal terbaru dari server tanpa logout">
+                        <i data-lucide="refresh-cw" class="w-4 h-4" :class="refreshing ? 'animate-spin' : ''"></i>
+                        <span class="hidden sm:inline" x-text="refreshing ? 'Memuat...' : 'Refresh'"></span>
+                    </button>
+
                     <!-- Status sinkronisasi server -->
                     <span class="hidden lg:inline text-[11px] font-semibold px-2 py-1 rounded-md border"
                           :class="{
@@ -308,6 +316,10 @@
                     <button type="button" @click="openTimeModal()" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm">
                         <i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>
                         <span>Atur Jam & Istirahat</span>
+                    </button>
+                    <button type="button" @click="refreshData()" :disabled="refreshing" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm disabled:opacity-60" title="Muat ulang jadwal terbaru dari server">
+                        <i data-lucide="refresh-cw" class="w-4 h-4 text-emerald-600" :class="refreshing ? 'animate-spin' : ''"></i>
+                        <span x-text="refreshing ? 'Memuat...' : 'Refresh Data'"></span>
                     </button>
                     <button type="button" @click="clearAllSchedule()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm" title="Kosongkan seluruh jadwal tanpa menghapus data guru/mapel">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5 text-rose-600"></i>
@@ -2020,6 +2032,7 @@
                 authModal: { show: false, email: ADMIN_EMAIL, input: '', error: '', pending: null, loading: false },
                 syncStatus: 'connecting',
                 pushTimer: null,
+                refreshing: false,
                 hasSession: false,
                 authChecking: true,
                 loginForm: { email: '', password: '', error: '', loading: false },
@@ -2259,6 +2272,32 @@
                     } catch (e) {
                         console.error('Gagal memuat dari Supabase:', e);
                         this.syncStatus = 'offline';
+                    }
+                },
+
+                async refreshData() {
+                    if (this.refreshing) return;
+                    if (!sbClient) {
+                        this.notify('error', 'Tidak Terhubung', 'Tidak dapat terhubung ke server. Periksa koneksi internet.');
+                        return;
+                    }
+                    this.refreshing = true;
+                    try {
+                        // Jika ada perubahan admin yang belum terkirim, kirim dulu agar tidak tertimpa data lama
+                        if (this.pushTimer) {
+                            clearTimeout(this.pushTimer);
+                            this.pushTimer = null;
+                            await this.pushRemote(true);
+                        }
+                        await this.pullRemote();
+                        if (this.syncStatus === 'synced') {
+                            this.notify('success', 'Data Diperbarui', 'Jadwal terbaru berhasil dimuat dari server.');
+                        } else {
+                            this.notify('error', 'Gagal Memuat Data', 'Tidak dapat mengambil data terbaru dari server.');
+                        }
+                    } finally {
+                        this.refreshing = false;
+                        setTimeout(() => lucide.createIcons(), 50);
                     }
                 },
 

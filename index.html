@@ -114,15 +114,14 @@
 
                 <!-- Day Mode, School Info, Rombel Config, Time Config & Action Controls -->
                 <div class="flex items-center space-x-2 sm:space-x-2.5">
-                    <!-- Lock / Unlock Button -->
-                    <button type="button" @click="unlocked ? lockApp() : guard(null)"
-                            :class="unlocked ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/40'"
-                            class="px-3 py-1.5 border text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition"
-                            title="Kunci / buka akses edit">
-                        <template x-if="unlocked"><i data-lucide="unlock" class="w-4 h-4"></i></template>
-                        <template x-if="!unlocked"><i data-lucide="lock" class="w-4 h-4"></i></template>
-                        <span class="hidden sm:inline" x-text="unlocked ? 'Logout Admin' : 'Login Admin'"></span>
-                    </button>
+                    <!-- Lencana peran: Admin (bisa edit) / Mode Lihat (akun guru) -->
+                    <div :class="unlocked ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-700/60 text-slate-300 border-slate-600'"
+                         class="px-3 py-1.5 border text-xs font-semibold rounded-lg flex items-center space-x-1.5"
+                         :title="unlocked ? 'Login sebagai admin: dapat mengedit data' : 'Login sebagai guru: hanya melihat dan mencetak'">
+                        <template x-if="unlocked"><i data-lucide="shield-check" class="w-4 h-4"></i></template>
+                        <template x-if="!unlocked"><i data-lucide="eye" class="w-4 h-4"></i></template>
+                        <span class="hidden sm:inline" x-text="unlocked ? 'Admin' : 'Mode Lihat'"></span>
+                    </div>
 
                     <!-- Keluar penuh (kembali ke layar login depan) -->
                     <button type="button" @click="logoutAll()" class="px-3 py-1.5 bg-slate-700/60 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition" title="Keluar dari akun">
@@ -1659,8 +1658,8 @@
             </div>
 
             <form x-show="!authChecking" x-cloak @submit.prevent="submitLogin()" class="p-6 space-y-3 text-xs">
-                <p class="text-slate-600">Masuk dengan akun guru untuk melihat dan mencetak jadwal.</p>
-                <input type="email" x-model="loginForm.email" required placeholder="Email akun guru" autocomplete="username"
+                <p class="text-slate-600">Masuk untuk melihat dan mencetak jadwal. Akun admin dapat mengedit data.</p>
+                <input type="email" x-model="loginForm.email" required placeholder="Email" autocomplete="username"
                        class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-semibold text-slate-800 focus:ring-emerald-500">
                 <input type="password" x-model="loginForm.password" required placeholder="Password" autocomplete="current-password"
                        class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-semibold text-slate-800 focus:ring-emerald-500">
@@ -1670,33 +1669,6 @@
                         x-text="loginForm.loading ? 'Memproses...' : 'Masuk'"></button>
             </form>
         </div>
-    </div>
-
-    <!-- MODAL: PASSWORD -->
-    <div x-show="authModal.show" x-cloak x-transition class="fixed inset-0 z-[80] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-        <form @submit.prevent="submitAuth()" class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 overflow-hidden">
-            <div class="bg-slate-900 px-6 py-4 text-white flex items-center justify-between">
-                <div class="flex items-center space-x-2">
-                    <i data-lucide="lock" class="w-5 h-5 text-amber-400"></i>
-                    <h3 class="font-bold text-base">Login Admin</h3>
-                </div>
-                <button type="button" @click="authModal.show = false" class="text-slate-400 hover:text-white">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-            <div class="p-6 space-y-3 text-xs">
-                <p class="text-slate-600">Hanya admin yang dapat mengedit jadwal dan data sekolah. Login dengan email dan password admin.</p>
-                <input type="email" x-model="authModal.email" readonly autocomplete="username"
-                       class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2.5 font-semibold text-slate-500">
-                <input id="auth-input" type="password" x-model="authModal.input" placeholder="Password" autocomplete="current-password"
-                       class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-semibold text-slate-800 focus:ring-emerald-500">
-                <p x-show="authModal.error" class="text-rose-700 font-semibold" x-text="authModal.error"></p>
-                <div class="flex justify-end space-x-2 pt-2">
-                    <button type="button" @click="authModal.show = false" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg">Batal</button>
-                    <button type="submit" :disabled="authModal.loading" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold rounded-lg shadow" x-text="authModal.loading ? 'Memproses...' : 'Login'"></button>
-                </div>
-            </div>
-        </form>
     </div>
 
     <!-- APP SCRIPT STATE & LOGIC -->
@@ -1725,7 +1697,6 @@
         const SUPABASE_KEY = 'sb_publishable_PeKzehl-gecaXoyoCG_g5w_q9t0gimc';
         const ADMIN_EMAIL = 'smpn.05.rumbia@gmail.com';
         let sbClient = null;
-        let viewerBackup = null; // sesi akun guru, disimpan sementara saat admin login untuk mengedit
 
         function writeStorageSafe(key, valueStr) {
             try {
@@ -2008,7 +1979,6 @@
 
                 // Auth State
                 unlocked: false,
-                authModal: { show: false, email: ADMIN_EMAIL, input: '', error: '', pending: null, loading: false },
                 syncStatus: 'connecting',
                 pushTimer: null,
                 refreshing: false,
@@ -2085,7 +2055,6 @@
                     this.$watch('showSubjectModal', () => setTimeout(() => lucide.createIcons(), 50));
                     this.$watch('showTeacherModal', () => setTimeout(() => lucide.createIcons(), 50));
                     this.$watch('unlocked', () => setTimeout(() => lucide.createIcons(), 50));
-                    this.$watch('authModal.show', () => setTimeout(() => lucide.createIcons(), 50));
 
                     setTimeout(() => lucide.createIcons(), 100);
                 },
@@ -2123,12 +2092,8 @@
 
                     try {
                         const { data } = await sbClient.auth.getSession();
-                        let session = data && data.session;
-                        // Sesi admin tidak dipertahankan: admin wajib login ulang setiap membuka halaman
-                        if (session && this.isAdminSession(session)) {
-                            await sbClient.auth.signOut();
-                            session = null;
-                        }
+                        const session = data && data.session;
+                        // Sesi guru maupun admin diingat browser; gunakan tombol Keluar untuk mengakhiri sesi
                         this.applySession(session);
                         if (session) await this.pullRemote();
                     } catch (_) {}
@@ -2137,7 +2102,7 @@
                     setTimeout(() => lucide.createIcons(), 50);
                 },
 
-                // ===== Lapis 1: login akun guru (hanya melihat) =====
+                // ===== Login tunggal: akun guru = hanya melihat, akun admin = bisa mengedit =====
                 async submitLogin() {
                     if (!sbClient) {
                         this.loginForm.error = 'Tidak dapat terhubung ke server. Periksa koneksi internet lalu muat ulang halaman.';
@@ -2152,15 +2117,12 @@
                         });
                         if (error) throw error;
 
-                        if (this.isAdminSession(data.session)) {
-                            await sbClient.auth.signOut();
-                            this.loginForm.error = 'Akun admin tidak dipakai di layar ini. Login dengan akun guru, lalu login admin saat akan mengedit.';
-                            this.loginForm.password = '';
-                            return;
-                        }
-
                         this.loginForm.password = '';
+                        this.applySession(data.session);
                         await this.pullRemote();
+                        if (this.isAdminSession(data.session)) {
+                            this.notify('success', 'Login Admin', 'Anda dapat mengedit jadwal. Perubahan otomatis tersimpan ke server.');
+                        }
                     } catch (e) {
                         this.loginForm.error = 'Email atau password salah.';
                         this.loginForm.password = '';
@@ -2188,7 +2150,6 @@
                 },
 
                 async logoutAll() {
-                    viewerBackup = null;
                     try { if (sbClient) await sbClient.auth.signOut(); } catch (_) {}
                     this.unlocked = false;
                     this.showSlotModal = false;
@@ -2309,720 +2270,16 @@
                     }
                 },
 
-                guard(action) {
+                guard() {
                     if (this.unlocked) return true;
-                    this.authModal = { show: true, email: ADMIN_EMAIL, input: '', error: '', pending: action, loading: false };
-                    setTimeout(() => { lucide.createIcons(); const el = document.getElementById('auth-input'); if (el) el.focus(); }, 60);
+                    this.notify('warning', 'Mode Lihat', 'Akun guru hanya dapat melihat dan mencetak jadwal. Masuk dengan akun admin untuk mengedit.');
                     return false;
-                },
-
-                async submitAuth() {
-                    if (!sbClient) {
-                        this.authModal.error = 'Tidak dapat terhubung ke server. Periksa koneksi internet lalu muat ulang halaman.';
-                        return;
-                    }
-                    this.authModal.loading = true;
-                    this.authModal.error = '';
-                    try {
-                        // Simpan sesi akun guru agar bisa dipulihkan saat admin logout
-                        const cur = await sbClient.auth.getSession();
-                        const curSession = cur && cur.data && cur.data.session;
-                        if (curSession && !this.isAdminSession(curSession)) {
-                            viewerBackup = {
-                                access_token: curSession.access_token,
-                                refresh_token: curSession.refresh_token
-                            };
-                        }
-
-                        const { data, error } = await sbClient.auth.signInWithPassword({
-                            email: ADMIN_EMAIL,
-                            password: this.authModal.input || ''
-                        });
-                        if (error) throw error;
-
-                        if (!this.isAdminSession(data.session)) {
-                            this.authModal.error = 'Akun ini bukan admin roster.';
-                            this.authModal.input = '';
-                            if (viewerBackup) await sbClient.auth.setSession(viewerBackup);
-                            return;
-                        }
-
-                        const pending = this.authModal.pending;
-                        this.unlocked = true;
-                        this.authModal = { show: false, email: ADMIN_EMAIL, input: '', error: '', pending: null, loading: false };
-                        this.notify('success', 'Login Berhasil', 'Anda dapat mengedit jadwal. Perubahan otomatis tersimpan ke server.');
-                        await this.pullRemote();
-                        if (typeof pending === 'function') pending();
-                    } catch (e) {
-                        this.authModal.error = 'Email atau password salah.';
-                        this.authModal.input = '';
-                    } finally {
-                        this.authModal.loading = false;
-                    }
-                },
-
-                async lockApp() {
-                    this.unlocked = false;
-                    this.showSlotModal = false;
-                    this.showSchoolModal = false;
-                    this.showRombelModal = false;
-                    this.showTimeModal = false;
-                    this.showSubjectModal = false;
-                    this.showTeacherModal = false;
-                    try {
-                        if (viewerBackup) {
-                            // Kembali ke sesi akun guru tanpa login ulang
-                            const { error } = await sbClient.auth.setSession(viewerBackup);
-                            viewerBackup = null;
-                            if (error) throw error;
-                            await this.pullRemote();
-                            this.notify('warning', 'Logout Admin', 'Mode edit dikunci kembali. Anda hanya dapat melihat dan mencetak jadwal.');
-                        } else {
-                            await sbClient.auth.signOut();
-                            this.clearLocalData();
-                        }
-                    } catch (_) {
-                        try { await sbClient.auth.signOut(); } catch (__) {}
-                        this.clearLocalData();
-                    }
-                },
-
-                async changePassword() {
-                    const a = (this.newPassword.a || '').trim();
-                    const b = (this.newPassword.b || '').trim();
-                    if (a.length < 8) {
-                        this.schoolModalAlert = { type: 'error', message: 'Password baru minimal 8 karakter.' };
-                        return;
-                    }
-                    if (a !== b) {
-                        this.schoolModalAlert = { type: 'error', message: 'Konfirmasi password tidak sama.' };
-                        return;
-                    }
-                    try {
-                        const { error } = await sbClient.auth.updateUser({ password: a });
-                        if (error) throw error;
-                        this.newPassword = { a: '', b: '' };
-                        this.schoolModalAlert = { type: 'warning', message: '' };
-                        this.notify('success', 'Password Diubah', 'Gunakan password baru saat login berikutnya.');
-                    } catch (e) {
-                        this.schoolModalAlert = { type: 'error', message: 'Gagal mengganti password: ' + (e.message || 'coba login ulang.') };
-                    }
-                },
-
-                setWorkDays(days) {
-                    if (!this.guard(() => this.setWorkDays(days))) return;
-                    this.workDays = days;
-                    if (this.selectedDayFilter !== 'ALL' && !this.activeDays.includes(this.selectedDayFilter)) {
-                        this.selectedDayFilter = 'ALL';
-                    }
-                    const res = this.saveData();
-                    if (res.ok) {
-                        this.notify('success', 'Mode Hari Efektif Diperbarui', `Jadwal diatur menjadi ${days} hari kerja per minggu.`);
-                    }
-                    this.recalculateConflicts();
-                },
-
-                // Rombel / Kelas Operations
-                openRombelModal() {
-                    if (!this.guard(() => this.openRombelModal())) return;
-                    this.tempRombelConfig = {
-                        VII: this.rombelConfig.VII || 1,
-                        VIII: this.rombelConfig.VIII || 1,
-                        IX: this.rombelConfig.IX || 1
-                    };
-                    this.showRombelModal = true;
-                },
-
-                previewRombelLabels(level, count) {
-                    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-                    const c = Math.max(1, Math.min(8, parseInt(count || 1, 10)));
-                    if (c === 1) return [level];
-                    const arr = [];
-                    for (let i = 0; i < c; i++) arr.push(`${level} ${letters[i]}`);
-                    return arr;
-                },
-
-                getAllPreviewLabels() {
-                    return buildRombelLabels(this.tempRombelConfig);
-                },
-
-                saveRombelConfig() {
-                    const oldConfig = { ...this.rombelConfig };
-                    const newConfig = {
-                        VII: Math.max(1, Math.min(8, parseInt(this.tempRombelConfig.VII || 1, 10))),
-                        VIII: Math.max(1, Math.min(8, parseInt(this.tempRombelConfig.VIII || 1, 10))),
-                        IX: Math.max(1, Math.min(8, parseInt(this.tempRombelConfig.IX || 1, 10)))
-                    };
-
-                    const levels = ['VII', 'VIII', 'IX'];
-                    const newClasses = buildRombelLabels(newConfig);
-
-                    this.allDays.forEach(day => {
-                        const maxP = (day === "Jumat") ? 6 : 8;
-                        if (!this.schedule[day]) this.schedule[day] = {};
-                        for (let p = 1; p <= maxP; p++) {
-                            if (!this.schedule[day][p]) this.schedule[day][p] = {};
-                            const dayPeriodObj = this.schedule[day][p];
-
-                            levels.forEach(lvl => {
-                                if (oldConfig[lvl] === 1 && newConfig[lvl] > 1) {
-                                    const oldSlot = dayPeriodObj[lvl] || { teacherCode: "", subjectCode: "" };
-                                    dayPeriodObj[`${lvl} A`] = { ...oldSlot };
-                                    delete dayPeriodObj[lvl];
-                                } else if (oldConfig[lvl] > 1 && newConfig[lvl] === 1) {
-                                    const firstSlot = dayPeriodObj[`${lvl} A`] || { teacherCode: "", subjectCode: "" };
-                                    dayPeriodObj[lvl] = { ...firstSlot };
-                                }
-                            });
-
-                            newClasses.forEach(c => {
-                                if (!dayPeriodObj[c]) {
-                                    dayPeriodObj[c] = { teacherCode: "", subjectCode: "" };
-                                }
-                            });
-                        }
-                    });
-
-                    this.rombelConfig = newConfig;
-                    this.schedule = JSON.parse(JSON.stringify(this.schedule));
-                    this.ensureValidSelectedClass();
-                    const res = this.saveData();
-                    if (res.ok) {
-                        this.notify('success', 'Rombel Berhasil Diterapkan', `Total ${newClasses.length} rombel aktif: ${newClasses.join(', ')}.`);
-                    }
-                    this.recalculateConflicts();
-                    this.showRombelModal = false;
-                },
-
-                // School Unit Name (SMP), Principal & Logo Operations
-                openSchoolModal() {
-                    if (!this.guard(() => this.openSchoolModal())) return;
-                    this.schoolModalAlert = { type: 'warning', message: '' };
-                    this.draftSchoolConfig = Object.assign(
-                        JSON.parse(JSON.stringify(DEFAULT_SCHOOL_CONFIG)),
-                        JSON.parse(JSON.stringify(this.schoolConfig || {}))
-                    );
-                    this.showSchoolModal = true;
-                },
-
-                applySmpPrefix(prefix) {
-                    const current = (this.draftSchoolConfig.schoolName || '').trim();
-                    const stripped = current
-                        .replace(/^(upt\s*)?(smpn?|smp\s*negeri|smp\s*satap|smp\s*islam|smp\s*swasta)\s*/i, '')
-                        .trim();
-                    this.draftSchoolConfig.schoolName = stripped ? `${prefix}${stripped}` : prefix;
-                    this.schoolModalAlert = { type: 'warning', message: '' };
-                },
-
-                handleLogoUpload(event, targetKey) {
-                    const file = event.target.files[0];
-                    if (!file) return;
-                    if (file.size > 4 * 1024 * 1024) {
-                        this.notify('error', 'Gagal Upload Logo', 'Ukuran file logo maksimal 4 MB.');
-                        event.target.value = '';
-                        return;
-                    }
-                    compressLogoFile(file, 320, (compressedDataUrl) => {
-                        this.draftSchoolConfig[targetKey] = compressedDataUrl;
-                        this.schoolConfig[targetKey] = compressedDataUrl;
-                        const res = this.saveData();
-                        if (res.ok) {
-                            this.notify('success', 'Logo Diperbarui', 'Logo berhasil dikompresi & disimpan.');
-                        }
-                    });
-                    event.target.value = '';
-                },
-
-                removeLogo(targetKey) {
-                    this.draftSchoolConfig[targetKey] = "";
-                    this.schoolConfig[targetKey] = "";
-                    const res = this.saveData();
-                    if (res.ok) {
-                        this.notify('warning', 'Logo Dihapus', 'Logo telah dihapus dari pengaturan.');
-                    }
-                },
-
-                saveSchoolConfig() {
-                    const schoolName = (this.draftSchoolConfig.schoolName || '').trim();
-                    if (!schoolName) {
-                        this.schoolModalAlert = {
-                            type: 'error',
-                            message: 'Nama satuan pendidikan jenjang SMP wajib diisi.'
-                        };
-                        return;
-                    }
-                    if (!isValidSmpName(schoolName)) {
-                        this.schoolModalAlert = {
-                            type: 'error',
-                            message: 'Menu ini khusus jenjang SMP. Pastikan nama satuan pendidikan mengandung unsur SMP / SMPN / UPT SMP.'
-                        };
-                        return;
-                    }
-
-                    const academicYear = (this.draftSchoolConfig.academicYear || '').trim() || "2026/2027 - Semester Ganjil";
-                    const principalName = (this.draftSchoolConfig.principalName || '').trim() || "SUDIRMAN P, S.Pd.I., M.Pd.";
-                    const principalNip = (this.draftSchoolConfig.principalNip || '').trim();
-                    const govHeader = (this.draftSchoolConfig.govHeader || '').trim() || DEFAULT_SCHOOL_CONFIG.govHeader;
-                    const deptHeader = (this.draftSchoolConfig.deptHeader || '').trim() || DEFAULT_SCHOOL_CONFIG.deptHeader;
-                    const schoolAddress = (this.draftSchoolConfig.schoolAddress || '').trim() || DEFAULT_SCHOOL_CONFIG.schoolAddress;
-
-                    this.schoolConfig = {
-                        govHeader,
-                        deptHeader,
-                        schoolName,
-                        schoolAddress,
-                        academicYear,
-                        principalName,
-                        principalNip,
-                        govLogo: this.draftSchoolConfig.govLogo || "",
-                        schoolLogo: this.draftSchoolConfig.schoolLogo || ""
-                    };
-
-                    const res = this.saveData();
-                    if (res.ok) {
-                        this.notify('success', 'Satuan Pendidikan SMP Diperbarui', `Nama satuan pendidikan diubah menjadi "${schoolName}".`);
-                    }
-                    this.schoolModalAlert = { type: 'warning', message: '' };
-                    this.showSchoolModal = false;
-                },
-
-                // Dynamic Per-Day Time Calculation Engine
-                getDayTimeline(day) {
-                    const timeline = [];
-                    const maxPeriods = (day === "Jumat") ? 6 : 8;
-                    const jpDuration = Number(this.timeConfig.jpDuration) || 40;
-
-                    let currentMin = timeToMinutes(this.timeConfig.kbmStartTime || "07:30");
-                    let firstPeriod = 1;
-                    if (this.timeConfig.enableMorningActivities && this.timeConfig.morningActivities) {
-                        const mAct = this.timeConfig.morningActivities.find(a => a.day === day);
-                        if (mAct && mAct.startTime && mAct.endTime) {
-                            const mStart = timeToMinutes(mAct.startTime);
-                            const mEnd = timeToMinutes(mAct.endTime);
-                            firstPeriod = 2; // kegiatan pagi (upacara) mengisi Jam ke-1
-                            timeline.push({
-                                type: 'MORNING_ACT',
-                                period: 1,
-                                title: mAct.title || 'Kegiatan Pagi',
-                                startTimeStr: minutesToTime(mStart),
-                                endTimeStr: minutesToTime(mEnd),
-                                timeLabel: `${minutesToTime(mStart)} - ${minutesToTime(mEnd)}`
-                            });
-                            if (mEnd > currentMin) {
-                                currentMin = mEnd;
-                            }
-                        }
-                    }
-
-                    const dayBreaks = (this.timeConfig.breaksByDay && Array.isArray(this.timeConfig.breaksByDay[day]))
-                        ? this.timeConfig.breaksByDay[day]
-                        : [];
-
-                    const sortedBreaks = [...dayBreaks]
-                        .map((b, idx) => ({ ...b, breakIndex: idx }))
-                        .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
-
-                    for (let p = firstPeriod; p <= maxPeriods; p++) {
-                        let matchedBreak = sortedBreaks.find(b => {
-                            if (b._used) return false;
-                            const bStart = timeToMinutes(b.startTime);
-                            const bEnd = timeToMinutes(b.endTime);
-                            return Math.abs(bStart - currentMin) <= 5 || (currentMin >= bStart && currentMin < bEnd);
-                        });
-
-                        if (matchedBreak) {
-                            matchedBreak._used = true;
-                            const bStart = timeToMinutes(matchedBreak.startTime);
-                            const bEnd = timeToMinutes(matchedBreak.endTime);
-                            timeline.push({
-                                type: 'BREAK',
-                                breakIndex: matchedBreak.breakIndex,
-                                name: matchedBreak.name || 'ISTIRAHAT',
-                                startTimeStr: minutesToTime(bStart),
-                                endTimeStr: minutesToTime(bEnd),
-                                timeLabel: `${minutesToTime(bStart)} - ${minutesToTime(bEnd)}`
-                            });
-                            currentMin = Math.max(currentMin, bEnd);
-                        }
-
-                        const pStart = currentMin;
-                        const pEnd = pStart + jpDuration;
-                        timeline.push({
-                            type: 'PERIOD',
-                            period: p,
-                            startTimeStr: minutesToTime(pStart),
-                            endTimeStr: minutesToTime(pEnd),
-                            timeLabel: `${minutesToTime(pStart)} - ${minutesToTime(pEnd)}`
-                        });
-
-                        currentMin = pEnd;
-                    }
-
-                    sortedBreaks.forEach(b => {
-                        if (!b._used) {
-                            const bStart = timeToMinutes(b.startTime);
-                            const bEnd = timeToMinutes(b.endTime);
-                            timeline.push({
-                                type: 'BREAK',
-                                breakIndex: b.breakIndex,
-                                name: b.name || 'ISTIRAHAT',
-                                startTimeStr: minutesToTime(bStart),
-                                endTimeStr: minutesToTime(bEnd),
-                                timeLabel: `${minutesToTime(bStart)} - ${minutesToTime(bEnd)}`
-                            });
-                        }
-                    });
-
-                    return timeline;
-                },
-
-                getDayPeriodInfo(day, period) {
-                    const tl = this.getDayTimeline(day);
-                    return tl.find(item => (item.type === 'PERIOD' || item.type === 'MORNING_ACT') && item.period === period) || null;
-                },
-
-                getDayBreakBySlot(day, breakIdx) {
-                    const list = (this.timeConfig.breaksByDay && this.timeConfig.breaksByDay[day]) || [];
-                    return list[breakIdx] || null;
-                },
-
-                getUnifiedPrintRows() {
-                    const rows = [];
-                    const maxBreakCount = Math.max(
-                        1,
-                        ...this.activeDays.map(d => ((this.timeConfig.breaksByDay && this.timeConfig.breaksByDay[d]) || []).length)
-                    );
-
-                    const refTimeline = this.getDayTimeline("Selasa");
-                    const periodBreaksMap = {};
-                    let lastPeriodSeen = 0;
-                    refTimeline.forEach(item => {
-                        if (item.type === 'PERIOD' || item.type === 'MORNING_ACT') {
-                            lastPeriodSeen = item.period;
-                        } else if (item.type === 'BREAK') {
-                            if (!periodBreaksMap[lastPeriodSeen]) periodBreaksMap[lastPeriodSeen] = [];
-                            periodBreaksMap[lastPeriodSeen].push(item.breakIndex);
-                        }
-                    });
-
-                    const placedBreakIndices = new Set();
-
-                    for (let p = 1; p <= 8; p++) {
-                        rows.push({
-                            isBreak: false,
-                            period: p,
-                            rowKey: 'period-' + p
-                        });
-
-                        const afterList = periodBreaksMap[p] || [];
-                        afterList.forEach(bIdx => {
-                            if (bIdx < maxBreakCount && !placedBreakIndices.has(bIdx)) {
-                                placedBreakIndices.add(bIdx);
-                                rows.push({
-                                    isBreak: true,
-                                    breakIndex: bIdx,
-                                    name: bIdx === 0 ? 'ISTIRAHAT 1' : `ISTIRAHAT ${bIdx + 1}`,
-                                    rowKey: 'break-' + bIdx
-                                });
-                            }
-                        });
-                    }
-
-                    for (let bIdx = 0; bIdx < maxBreakCount; bIdx++) {
-                        if (!placedBreakIndices.has(bIdx)) {
-                            rows.push({
-                                isBreak: true,
-                                breakIndex: bIdx,
-                                name: bIdx === 0 ? 'ISTIRAHAT 1' : `ISTIRAHAT ${bIdx + 1}`,
-                                rowKey: 'break-extra-' + bIdx
-                            });
-                        }
-                    }
-
-                    return rows;
-                },
-
-                openTimeModal() {
-                    if (!this.guard(() => this.openTimeModal())) return;
-                    this.modalFeedback = { type: 'success', message: '' };
-                    this.draftTimeConfig = normalizeTimeConfig(this.timeConfig);
-                    if (!this.allDays.includes(this.selectedBreakDay)) {
-                        this.selectedBreakDay = 'Senin';
-                    }
-                    this.showTimeModal = true;
-                },
-
-                copyBreaksToTargets(targetDays) {
-                    const sourceDay = this.selectedBreakDay;
-                    const sourceBreaks = JSON.parse(JSON.stringify(this.draftTimeConfig.breaksByDay[sourceDay] || []));
-                    const applied = [];
-                    targetDays.forEach(d => {
-                        if (d !== sourceDay) {
-                            this.draftTimeConfig.breaksByDay[d] = JSON.parse(JSON.stringify(sourceBreaks));
-                            applied.push(d);
-                        }
-                    });
-                    if (applied.length > 0) {
-                        this.setModalAlert('warning', `Pola istirahat ${sourceDay} disalin ke: ${applied.join(', ')}. Klik "Simpan & Terapkan Waktu" untuk menyimpan.`);
-                    }
-                },
-
-                saveTimeConfig() {
-                    const jpDur = parseInt(this.draftTimeConfig.jpDuration, 10);
-                    if (!this.draftTimeConfig.kbmStartTime) {
-                        this.setModalAlert('error', 'Jam Mulai KBM wajib diisi.');
-                        this.notify('error', 'Gagal Menyimpan Waktu', 'Jam Mulai KBM belum diisi.');
-                        return;
-                    }
-                    if (isNaN(jpDur) || jpDur < 15 || jpDur > 120) {
-                        this.setModalAlert('error', 'Durasi 1 JP harus berupa angka antara 15 hingga 120 menit.');
-                        this.notify('error', 'Gagal Menyimpan Waktu', 'Durasi 1 JP di luar rentang (15–120 menit).');
-                        return;
-                    }
-
-                    const cleanedByDay = {};
-                    const invalidBreaks = [];
-
-                    this.allDays.forEach(day => {
-                        const dayList = (this.draftTimeConfig.breaksByDay && this.draftTimeConfig.breaksByDay[day]) || [];
-                        const cleanedDayBreaks = [];
-
-                        dayList.forEach((brk, idx) => {
-                            const name = (brk.name || '').trim() || `ISTIRAHAT ${idx + 1}`;
-                            const startTime = (brk.startTime || '').trim();
-                            const endTime = (brk.endTime || '').trim();
-
-                            if (!startTime || !endTime) {
-                                invalidBreaks.push(`${day} - "${name}" (waktu mulai/selesai kosong)`);
-                                return;
-                            }
-
-                            const sMin = timeToMinutes(startTime);
-                            const eMin = timeToMinutes(endTime);
-                            if (eMin <= sMin) {
-                                invalidBreaks.push(`${day} - "${name}" (${startTime} - ${endTime}: jam selesai harus lebih besar dari jam mulai)`);
-                                return;
-                            }
-
-                            cleanedDayBreaks.push({
-                                name,
-                                startTime,
-                                endTime
-                            });
-                        });
-
-                        cleanedDayBreaks.sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
-                        cleanedByDay[day] = cleanedDayBreaks;
-                    });
-
-                    if (invalidBreaks.length > 0) {
-                        const errMsg = `Periksa waktu jam istirahat berikut: ${invalidBreaks.join('; ')}.`;
-                        this.setModalAlert('error', errMsg);
-                        this.notify('error', 'Gagal Menyimpan Jam Istirahat', errMsg);
-                        return;
-                    }
-
-                    const nextConfig = {
-                        kbmStartTime: this.draftTimeConfig.kbmStartTime,
-                        jpDuration: jpDur,
-                        maxPeriodsRegular: this.draftTimeConfig.maxPeriodsRegular || 8,
-                        maxPeriodsFriday: this.draftTimeConfig.maxPeriodsFriday || 6,
-                        enableMorningActivities: Boolean(this.draftTimeConfig.enableMorningActivities),
-                        morningActivities: JSON.parse(JSON.stringify(this.draftTimeConfig.morningActivities || [])),
-                        breaksByDay: cleanedByDay
-                    };
-
-                    this.timeConfig = normalizeTimeConfig(nextConfig);
-                    this.draftTimeConfig = normalizeTimeConfig(nextConfig);
-
-                    const timeWrite = writeStorageSafe(TIME_STORAGE_KEY, JSON.stringify(this.timeConfig));
-                    this.saveData();
-
-                    const activeCount = this.activeDays.reduce((acc, d) => acc + (cleanedByDay[d]?.length || 0), 0);
-
-                    if (timeWrite.backend === 'localStorage') {
-                        this.notify('success', 'Jam Istirahat Per Hari Tersimpan', `${activeCount} sesi istirahat aktif di ${this.activeDays.length} hari tersimpan di localStorage.`);
-                    } else {
-                        this.notify('warning', 'Tersimpan Sementara', `Pengaturan istirahat per hari tersimpan di ${timeWrite.backend}.`);
-                    }
-                    this.showTimeModal = false;
-                },
-
-                addBreak() {
-                    const day = this.selectedBreakDay || 'Senin';
-                    if (!this.draftTimeConfig.breaksByDay[day]) {
-                        this.draftTimeConfig.breaksByDay[day] = [];
-                    }
-                    const idx = this.draftTimeConfig.breaksByDay[day].length + 1;
-                    this.draftTimeConfig.breaksByDay[day].push({
-                        name: `ISTIRAHAT ${idx}`,
-                        startTime: "10:00",
-                        endTime: "10:15"
-                    });
-                    this.setModalAlert('warning', `Baris "ISTIRAHAT ${idx}" ditambahkan pada hari ${day}. Klik "Simpan & Terapkan Waktu" untuk menyimpan perubahan.`);
-                    setTimeout(() => lucide.createIcons(), 30);
-                },
-
-                removeBreak(idx) {
-                    const day = this.selectedBreakDay || 'Senin';
-                    const list = this.draftTimeConfig.breaksByDay[day] || [];
-                    const removed = list[idx];
-                    list.splice(idx, 1);
-                    this.setModalAlert('warning', `Sesi "${removed?.name || 'Istirahat'}" pada hari ${day} dihapus dari daftar. Klik "Simpan & Terapkan Waktu" untuk menyimpan.`);
-                },
-
-                addMorningActivity() {
-                    if (!this.draftTimeConfig.morningActivities) this.draftTimeConfig.morningActivities = [];
-                    this.draftTimeConfig.morningActivities.push({
-                        day: "Selasa",
-                        title: "Literasi / Senam Pagi",
-                        startTime: "07:15",
-                        endTime: "07:45"
-                    });
-                    setTimeout(() => lucide.createIcons(), 30);
-                },
-
-                removeMorningActivity(idx) {
-                    this.draftTimeConfig.morningActivities.splice(idx, 1);
-                },
-
-                // Storage handlers
-                loadSavedData() {
-                    try {
-                        let raw = readStorageSafe(STORAGE_KEY);
-                        if (!raw) {
-                            for (const legacyKey of LEGACY_KEYS) {
-                                const legacyVal = readStorageSafe(legacyKey);
-                                if (legacyVal) {
-                                    raw = legacyVal;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (raw) {
-                            const parsed = JSON.parse(raw);
-                            this.rombelConfig = Object.assign(
-                                JSON.parse(JSON.stringify(DEFAULT_ROMBEL_CONFIG)),
-                                parsed.rombelConfig || {}
-                            );
-                            this.teachers = parsed.teachers || DEFAULT_TEACHERS;
-                            this.subjects = parsed.subjects || DEFAULT_SUBJECTS;
-                            this.schedule = parsed.schedule || generateDefaultSchedule(this.rombelConfig);
-                            this.workDays = parsed.workDays || 5;
-                            this.timeConfig = normalizeTimeConfig(parsed.timeConfig || {});
-                            this.schoolConfig = Object.assign(
-                                JSON.parse(JSON.stringify(DEFAULT_SCHOOL_CONFIG)),
-                                parsed.schoolConfig || {}
-                            );
-                        } else {
-                            this.resetToDefaults(false);
-                        }
-
-                        const dedicatedTimeRaw = readStorageSafe(TIME_STORAGE_KEY);
-                        if (dedicatedTimeRaw) {
-                            const parsedTime = JSON.parse(dedicatedTimeRaw);
-                            this.timeConfig = normalizeTimeConfig(parsedTime || {});
-                        }
-                    } catch (e) {
-                        console.error('Error loading roster data:', e);
-                        this.resetToDefaults(false);
-                        this.notify('warning', 'Data Dimuat Ulang ke Default', 'Terjadi kendala membaca data tersimpan sebelumnya.');
-                    }
-                },
-
-                saveData() {
-                    writeStorageSafe(TIME_STORAGE_KEY, JSON.stringify(this.timeConfig));
-
-                    try {
-                        if (typeof window !== 'undefined' && window.localStorage) {
-                            LEGACY_KEYS.forEach(k => {
-                                try { window.localStorage.removeItem(k); } catch (_) {}
-                            });
-                        }
-                    } catch (_) {}
-
-                    const payload = {
-                        rombelConfig: this.rombelConfig,
-                        teachers: this.teachers,
-                        subjects: this.subjects,
-                        schedule: this.schedule,
-                        workDays: this.workDays,
-                        timeConfig: this.timeConfig,
-                        schoolConfig: this.schoolConfig
-                    };
-
-                    const res = writeStorageSafe(STORAGE_KEY, JSON.stringify(payload));
-                    this.schedulePush();
-                    if (res.backend !== 'localStorage') {
-                        const slimPayload = Object.assign({}, payload, {
-                            schoolConfig: Object.assign({}, this.schoolConfig, { govLogo: '', schoolLogo: '' })
-                        });
-                        try {
-                            if (typeof window !== 'undefined' && window.localStorage) {
-                                window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slimPayload));
-                                return { ok: true, backend: 'localStorage', logoTrimmed: true };
-                            }
-                        } catch (_) {}
-                    }
-                    return res;
-                },
-
-                resetToDefaults(showToast = true) {
-                    this.rombelConfig = JSON.parse(JSON.stringify(DEFAULT_ROMBEL_CONFIG));
-                    this.teachers = JSON.parse(JSON.stringify(DEFAULT_TEACHERS));
-                    this.subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
-                    this.schedule = generateDefaultSchedule(this.rombelConfig);
-                    this.workDays = 5;
-                    this.timeConfig = normalizeTimeConfig(DEFAULT_TIME_CONFIG);
-                    this.schoolConfig = JSON.parse(JSON.stringify(DEFAULT_SCHOOL_CONFIG));
-                    this.ensureValidSelectedClass();
-                    const res = this.saveData();
-                    this.recalculateConflicts();
-                    if (showToast) {
-                        if (res.ok) {
-                            this.notify('success', 'Reset Berhasil', 'Seluruh data roster, nama satuan pendidikan SMP, dan pengaturan jam dikembalikan ke bawaan.');
-                        } else {
-                            this.notify('error', 'Reset Gagal', 'Tidak dapat menyimpan data bawaan ke browser.');
-                        }
-                    }
-                },
-
-                confirmReset() {
-                    if (!this.guard(() => this.confirmReset())) return;
-                    if (confirm("Apakah Anda yakin ingin mengembalikan seluruh data roster, rombel, mata pelajaran (termasuk KKA), nama satuan pendidikan SMP, kepala sekolah, logo, dan pengaturan jam ke pengaturan awal?")) {
-                        this.resetToDefaults(true);
-                    }
-                },
-
-                exportData() {
-                    try {
-                        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
-                            rombelConfig: this.rombelConfig,
-                            teachers: this.teachers,
-                            subjects: this.subjects,
-                            schedule: this.schedule,
-                            workDays: this.workDays,
-                            timeConfig: this.timeConfig,
-                            schoolConfig: this.schoolConfig
-                        }, null, 2));
-                        const downloadAnchor = document.createElement('a');
-                        downloadAnchor.setAttribute("href", dataStr);
-                        downloadAnchor.setAttribute("download", `Roster_SMP_${new Date().toISOString().slice(0,10)}.json`);
-                        document.body.appendChild(downloadAnchor);
-                        downloadAnchor.click();
-                        downloadAnchor.remove();
-                        this.notify('success', 'Ekspor Berhasil', 'File cadangan JSON berhasil diunduh.');
-                    } catch (e) {
-                        this.notify('error', 'Ekspor Gagal', 'Terjadi kesalahan saat mengekspor data.');
-                    }
                 },
 
                 importData(event) {
                     if (!this.unlocked) {
                         event.target.value = '';
-                        this.guard(null);
-                        this.notify('warning', 'Terkunci', 'Masukkan password, lalu ulangi impor file.');
+                        this.guard();
                         return;
                     }
                     const file = event.target.files[0];
@@ -3583,10 +2840,10 @@
                         ${p} .table-print tr{break-inside:avoid;page-break-inside:avoid;}
                     `;
                     const css = `
-                        @page{size:${g.pw}mm ${g.ph}mm;margin:${g.m}mm;}
+                        @page{size:${g.pw}mm ${g.ph}mm;margin:0;}
                         @media print{
                             html,body{background:#fff !important;color:#000 !important;min-height:0 !important;height:auto !important;}
-                            body{font-size:10pt;}
+                            body{font-size:10pt;margin:0 !important;padding:${g.m}mm !important;box-sizing:border-box;}
                             .no-print{display:none !important;}
                             main{max-width:none !important;padding:0 !important;margin:0 !important;}
                             ${layout('')}
@@ -3606,6 +2863,10 @@
                 fitPrint() {
                     const el = Array.from(document.querySelectorAll('.print-container')).find(e => e.offsetParent !== null);
                     if (!el) return;
+                    this._origTitle = document.title;
+                    document.title = this.activeTab === 'guru'
+                        ? 'Jadwal Mengajar - ' + this.getTeacherName(this.selectedTeacherView)
+                        : 'Roster Kelas ' + this.selectedClassView;
                     const root = document.documentElement;
                     root.style.setProperty('--pz', '1');
                     document.body.classList.add('print-fit');
@@ -3617,6 +2878,7 @@
                 },
 
                 endFitPrint() {
+                    if (this._origTitle) { document.title = this._origTitle; this._origTitle = null; }
                     document.documentElement.style.removeProperty('--pz');
                 },
 

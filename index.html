@@ -2090,15 +2090,30 @@
                         this.applySession(session);
                     });
 
+                    let session = null;
                     try {
-                        const { data } = await sbClient.auth.getSession();
-                        const session = data && data.session;
-                        // Sesi guru maupun admin diingat browser; gunakan tombol Keluar untuk mengakhiri sesi
-                        this.applySession(session);
-                        if (session) await this.pullRemote();
-                    } catch (_) {}
+                        // Beri batas waktu: jika sesi tersimpan rusak/macet, jangan menggantung di "Memeriksa sesi..."
+                        const res = await Promise.race([
+                            sbClient.auth.getSession(),
+                            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000))
+                        ]);
+                        session = res && res.data && res.data.session;
+                    } catch (_) {
+                        // Bersihkan sesi tersimpan yang bermasalah agar layar login muncul
+                        try {
+                            Object.keys(window.localStorage)
+                                .filter(k => k.indexOf('sb-') === 0)
+                                .forEach(k => window.localStorage.removeItem(k));
+                        } catch (__) {}
+                        session = null;
+                    }
 
+                    // Sesi guru maupun admin diingat browser; gunakan tombol Keluar untuk mengakhiri sesi
+                    this.applySession(session);
                     this.authChecking = false;
+                    if (session) {
+                        try { await this.pullRemote(); } catch (_) {}
+                    }
                     setTimeout(() => lucide.createIcons(), 50);
                 },
 
@@ -2274,6 +2289,637 @@
                     if (this.unlocked) return true;
                     this.notify('warning', 'Mode Lihat', 'Akun guru hanya dapat melihat dan mencetak jadwal. Masuk dengan akun admin untuk mengedit.');
                     return false;
+                },
+
+                async changePassword() {
+                    const a = (this.newPassword.a || '').trim();
+                    const b = (this.newPassword.b || '').trim();
+                    if (a.length < 8) {
+                        this.schoolModalAlert = { type: 'error', message: 'Password baru minimal 8 karakter.' };
+                        return;
+                    }
+                    if (a !== b) {
+                        this.schoolModalAlert = { type: 'error', message: 'Konfirmasi password tidak sama.' };
+                        return;
+                    }
+                    try {
+                        const { error } = await sbClient.auth.updateUser({ password: a });
+                        if (error) throw error;
+                        this.newPassword = { a: '', b: '' };
+                        this.schoolModalAlert = { type: 'warning', message: '' };
+                        this.notify('success', 'Password Diubah', 'Gunakan password baru saat login berikutnya.');
+                    } catch (e) {
+                        this.schoolModalAlert = { type: 'error', message: 'Gagal mengganti password: ' + (e.message || 'coba login ulang.') };
+                    }
+                },
+
+                setWorkDays(days) {
+                    if (!this.guard(() => this.setWorkDays(days))) return;
+                    this.workDays = days;
+                    if (this.selectedDayFilter !== 'ALL' && !this.activeDays.includes(this.selectedDayFilter)) {
+                        this.selectedDayFilter = 'ALL';
+                    }
+                    const res = this.saveData();
+                    if (res.ok) {
+                        this.notify('success', 'Mode Hari Efektif Diperbarui', `Jadwal diatur menjadi ${days} hari kerja per minggu.`);
+                    }
+                    this.recalculateConflicts();
+                },
+
+                // Rombel / Kelas Operations
+                openRombelModal() {
+                    if (!this.guard(() => this.openRombelModal())) return;
+                    this.tempRombelConfig = {
+                        VII: this.rombelConfig.VII || 1,
+                        VIII: this.rombelConfig.VIII || 1,
+                        IX: this.rombelConfig.IX || 1
+                    };
+                    this.showRombelModal = true;
+                },
+
+                previewRombelLabels(level, count) {
+                    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+                    const c = Math.max(1, Math.min(8, parseInt(count || 1, 10)));
+                    if (c === 1) return [level];
+                    const arr = [];
+                    for (let i = 0; i < c; i++) arr.push(`${level} ${letters[i]}`);
+                    return arr;
+                },
+
+                getAllPreviewLabels() {
+                    return buildRombelLabels(this.tempRombelConfig);
+                },
+
+                saveRombelConfig() {
+                    const oldConfig = { ...this.rombelConfig };
+                    const newConfig = {
+                        VII: Math.max(1, Math.min(8, parseInt(this.tempRombelConfig.VII || 1, 10))),
+                        VIII: Math.max(1, Math.min(8, parseInt(this.tempRombelConfig.VIII || 1, 10))),
+                        IX: Math.max(1, Math.min(8, parseInt(this.tempRombelConfig.IX || 1, 10)))
+                    };
+
+                    const levels = ['VII', 'VIII', 'IX'];
+                    const newClasses = buildRombelLabels(newConfig);
+
+                    this.allDays.forEach(day => {
+                        const maxP = (day === "Jumat") ? 6 : 8;
+                        if (!this.schedule[day]) this.schedule[day] = {};
+                        for (let p = 1; p <= maxP; p++) {
+                            if (!this.schedule[day][p]) this.schedule[day][p] = {};
+                            const dayPeriodObj = this.schedule[day][p];
+
+                            levels.forEach(lvl => {
+                                if (oldConfig[lvl] === 1 && newConfig[lvl] > 1) {
+                                    const oldSlot = dayPeriodObj[lvl] || { teacherCode: "", subjectCode: "" };
+                                    dayPeriodObj[`${lvl} A`] = { ...oldSlot };
+                                    delete dayPeriodObj[lvl];
+                                } else if (oldConfig[lvl] > 1 && newConfig[lvl] === 1) {
+                                    const firstSlot = dayPeriodObj[`${lvl} A`] || { teacherCode: "", subjectCode: "" };
+                                    dayPeriodObj[lvl] = { ...firstSlot };
+                                }
+                            });
+
+                            newClasses.forEach(c => {
+                                if (!dayPeriodObj[c]) {
+                                    dayPeriodObj[c] = { teacherCode: "", subjectCode: "" };
+                                }
+                            });
+                        }
+                    });
+
+                    this.rombelConfig = newConfig;
+                    this.schedule = JSON.parse(JSON.stringify(this.schedule));
+                    this.ensureValidSelectedClass();
+                    const res = this.saveData();
+                    if (res.ok) {
+                        this.notify('success', 'Rombel Berhasil Diterapkan', `Total ${newClasses.length} rombel aktif: ${newClasses.join(', ')}.`);
+                    }
+                    this.recalculateConflicts();
+                    this.showRombelModal = false;
+                },
+
+                // School Unit Name (SMP), Principal & Logo Operations
+                openSchoolModal() {
+                    if (!this.guard(() => this.openSchoolModal())) return;
+                    this.schoolModalAlert = { type: 'warning', message: '' };
+                    this.draftSchoolConfig = Object.assign(
+                        JSON.parse(JSON.stringify(DEFAULT_SCHOOL_CONFIG)),
+                        JSON.parse(JSON.stringify(this.schoolConfig || {}))
+                    );
+                    this.showSchoolModal = true;
+                },
+
+                applySmpPrefix(prefix) {
+                    const current = (this.draftSchoolConfig.schoolName || '').trim();
+                    const stripped = current
+                        .replace(/^(upt\s*)?(smpn?|smp\s*negeri|smp\s*satap|smp\s*islam|smp\s*swasta)\s*/i, '')
+                        .trim();
+                    this.draftSchoolConfig.schoolName = stripped ? `${prefix}${stripped}` : prefix;
+                    this.schoolModalAlert = { type: 'warning', message: '' };
+                },
+
+                handleLogoUpload(event, targetKey) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    if (file.size > 4 * 1024 * 1024) {
+                        this.notify('error', 'Gagal Upload Logo', 'Ukuran file logo maksimal 4 MB.');
+                        event.target.value = '';
+                        return;
+                    }
+                    compressLogoFile(file, 320, (compressedDataUrl) => {
+                        this.draftSchoolConfig[targetKey] = compressedDataUrl;
+                        this.schoolConfig[targetKey] = compressedDataUrl;
+                        const res = this.saveData();
+                        if (res.ok) {
+                            this.notify('success', 'Logo Diperbarui', 'Logo berhasil dikompresi & disimpan.');
+                        }
+                    });
+                    event.target.value = '';
+                },
+
+                removeLogo(targetKey) {
+                    this.draftSchoolConfig[targetKey] = "";
+                    this.schoolConfig[targetKey] = "";
+                    const res = this.saveData();
+                    if (res.ok) {
+                        this.notify('warning', 'Logo Dihapus', 'Logo telah dihapus dari pengaturan.');
+                    }
+                },
+
+                saveSchoolConfig() {
+                    const schoolName = (this.draftSchoolConfig.schoolName || '').trim();
+                    if (!schoolName) {
+                        this.schoolModalAlert = {
+                            type: 'error',
+                            message: 'Nama satuan pendidikan jenjang SMP wajib diisi.'
+                        };
+                        return;
+                    }
+                    if (!isValidSmpName(schoolName)) {
+                        this.schoolModalAlert = {
+                            type: 'error',
+                            message: 'Menu ini khusus jenjang SMP. Pastikan nama satuan pendidikan mengandung unsur SMP / SMPN / UPT SMP.'
+                        };
+                        return;
+                    }
+
+                    const academicYear = (this.draftSchoolConfig.academicYear || '').trim() || "2026/2027 - Semester Ganjil";
+                    const principalName = (this.draftSchoolConfig.principalName || '').trim() || "SUDIRMAN P, S.Pd.I., M.Pd.";
+                    const principalNip = (this.draftSchoolConfig.principalNip || '').trim();
+                    const govHeader = (this.draftSchoolConfig.govHeader || '').trim() || DEFAULT_SCHOOL_CONFIG.govHeader;
+                    const deptHeader = (this.draftSchoolConfig.deptHeader || '').trim() || DEFAULT_SCHOOL_CONFIG.deptHeader;
+                    const schoolAddress = (this.draftSchoolConfig.schoolAddress || '').trim() || DEFAULT_SCHOOL_CONFIG.schoolAddress;
+
+                    this.schoolConfig = {
+                        govHeader,
+                        deptHeader,
+                        schoolName,
+                        schoolAddress,
+                        academicYear,
+                        principalName,
+                        principalNip,
+                        govLogo: this.draftSchoolConfig.govLogo || "",
+                        schoolLogo: this.draftSchoolConfig.schoolLogo || ""
+                    };
+
+                    const res = this.saveData();
+                    if (res.ok) {
+                        this.notify('success', 'Satuan Pendidikan SMP Diperbarui', `Nama satuan pendidikan diubah menjadi "${schoolName}".`);
+                    }
+                    this.schoolModalAlert = { type: 'warning', message: '' };
+                    this.showSchoolModal = false;
+                },
+
+                // Dynamic Per-Day Time Calculation Engine
+                getDayTimeline(day) {
+                    const timeline = [];
+                    const maxPeriods = (day === "Jumat") ? 6 : 8;
+                    const jpDuration = Number(this.timeConfig.jpDuration) || 40;
+
+                    let currentMin = timeToMinutes(this.timeConfig.kbmStartTime || "07:30");
+                    let firstPeriod = 1;
+                    if (this.timeConfig.enableMorningActivities && this.timeConfig.morningActivities) {
+                        const mAct = this.timeConfig.morningActivities.find(a => a.day === day);
+                        if (mAct && mAct.startTime && mAct.endTime) {
+                            const mStart = timeToMinutes(mAct.startTime);
+                            const mEnd = timeToMinutes(mAct.endTime);
+                            firstPeriod = 2; // kegiatan pagi (upacara) mengisi Jam ke-1
+                            timeline.push({
+                                type: 'MORNING_ACT',
+                                period: 1,
+                                title: mAct.title || 'Kegiatan Pagi',
+                                startTimeStr: minutesToTime(mStart),
+                                endTimeStr: minutesToTime(mEnd),
+                                timeLabel: `${minutesToTime(mStart)} - ${minutesToTime(mEnd)}`
+                            });
+                            if (mEnd > currentMin) {
+                                currentMin = mEnd;
+                            }
+                        }
+                    }
+
+                    const dayBreaks = (this.timeConfig.breaksByDay && Array.isArray(this.timeConfig.breaksByDay[day]))
+                        ? this.timeConfig.breaksByDay[day]
+                        : [];
+
+                    const sortedBreaks = [...dayBreaks]
+                        .map((b, idx) => ({ ...b, breakIndex: idx }))
+                        .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+
+                    for (let p = firstPeriod; p <= maxPeriods; p++) {
+                        let matchedBreak = sortedBreaks.find(b => {
+                            if (b._used) return false;
+                            const bStart = timeToMinutes(b.startTime);
+                            const bEnd = timeToMinutes(b.endTime);
+                            return Math.abs(bStart - currentMin) <= 5 || (currentMin >= bStart && currentMin < bEnd);
+                        });
+
+                        if (matchedBreak) {
+                            matchedBreak._used = true;
+                            const bStart = timeToMinutes(matchedBreak.startTime);
+                            const bEnd = timeToMinutes(matchedBreak.endTime);
+                            timeline.push({
+                                type: 'BREAK',
+                                breakIndex: matchedBreak.breakIndex,
+                                name: matchedBreak.name || 'ISTIRAHAT',
+                                startTimeStr: minutesToTime(bStart),
+                                endTimeStr: minutesToTime(bEnd),
+                                timeLabel: `${minutesToTime(bStart)} - ${minutesToTime(bEnd)}`
+                            });
+                            currentMin = Math.max(currentMin, bEnd);
+                        }
+
+                        const pStart = currentMin;
+                        const pEnd = pStart + jpDuration;
+                        timeline.push({
+                            type: 'PERIOD',
+                            period: p,
+                            startTimeStr: minutesToTime(pStart),
+                            endTimeStr: minutesToTime(pEnd),
+                            timeLabel: `${minutesToTime(pStart)} - ${minutesToTime(pEnd)}`
+                        });
+
+                        currentMin = pEnd;
+                    }
+
+                    sortedBreaks.forEach(b => {
+                        if (!b._used) {
+                            const bStart = timeToMinutes(b.startTime);
+                            const bEnd = timeToMinutes(b.endTime);
+                            timeline.push({
+                                type: 'BREAK',
+                                breakIndex: b.breakIndex,
+                                name: b.name || 'ISTIRAHAT',
+                                startTimeStr: minutesToTime(bStart),
+                                endTimeStr: minutesToTime(bEnd),
+                                timeLabel: `${minutesToTime(bStart)} - ${minutesToTime(bEnd)}`
+                            });
+                        }
+                    });
+
+                    return timeline;
+                },
+
+                getDayPeriodInfo(day, period) {
+                    const tl = this.getDayTimeline(day);
+                    return tl.find(item => (item.type === 'PERIOD' || item.type === 'MORNING_ACT') && item.period === period) || null;
+                },
+
+                getDayBreakBySlot(day, breakIdx) {
+                    const list = (this.timeConfig.breaksByDay && this.timeConfig.breaksByDay[day]) || [];
+                    return list[breakIdx] || null;
+                },
+
+                getUnifiedPrintRows() {
+                    const rows = [];
+                    const maxBreakCount = Math.max(
+                        1,
+                        ...this.activeDays.map(d => ((this.timeConfig.breaksByDay && this.timeConfig.breaksByDay[d]) || []).length)
+                    );
+
+                    const refTimeline = this.getDayTimeline("Selasa");
+                    const periodBreaksMap = {};
+                    let lastPeriodSeen = 0;
+                    refTimeline.forEach(item => {
+                        if (item.type === 'PERIOD' || item.type === 'MORNING_ACT') {
+                            lastPeriodSeen = item.period;
+                        } else if (item.type === 'BREAK') {
+                            if (!periodBreaksMap[lastPeriodSeen]) periodBreaksMap[lastPeriodSeen] = [];
+                            periodBreaksMap[lastPeriodSeen].push(item.breakIndex);
+                        }
+                    });
+
+                    const placedBreakIndices = new Set();
+
+                    for (let p = 1; p <= 8; p++) {
+                        rows.push({
+                            isBreak: false,
+                            period: p,
+                            rowKey: 'period-' + p
+                        });
+
+                        const afterList = periodBreaksMap[p] || [];
+                        afterList.forEach(bIdx => {
+                            if (bIdx < maxBreakCount && !placedBreakIndices.has(bIdx)) {
+                                placedBreakIndices.add(bIdx);
+                                rows.push({
+                                    isBreak: true,
+                                    breakIndex: bIdx,
+                                    name: bIdx === 0 ? 'ISTIRAHAT 1' : `ISTIRAHAT ${bIdx + 1}`,
+                                    rowKey: 'break-' + bIdx
+                                });
+                            }
+                        });
+                    }
+
+                    for (let bIdx = 0; bIdx < maxBreakCount; bIdx++) {
+                        if (!placedBreakIndices.has(bIdx)) {
+                            rows.push({
+                                isBreak: true,
+                                breakIndex: bIdx,
+                                name: bIdx === 0 ? 'ISTIRAHAT 1' : `ISTIRAHAT ${bIdx + 1}`,
+                                rowKey: 'break-extra-' + bIdx
+                            });
+                        }
+                    }
+
+                    return rows;
+                },
+
+                openTimeModal() {
+                    if (!this.guard(() => this.openTimeModal())) return;
+                    this.modalFeedback = { type: 'success', message: '' };
+                    this.draftTimeConfig = normalizeTimeConfig(this.timeConfig);
+                    if (!this.allDays.includes(this.selectedBreakDay)) {
+                        this.selectedBreakDay = 'Senin';
+                    }
+                    this.showTimeModal = true;
+                },
+
+                copyBreaksToTargets(targetDays) {
+                    const sourceDay = this.selectedBreakDay;
+                    const sourceBreaks = JSON.parse(JSON.stringify(this.draftTimeConfig.breaksByDay[sourceDay] || []));
+                    const applied = [];
+                    targetDays.forEach(d => {
+                        if (d !== sourceDay) {
+                            this.draftTimeConfig.breaksByDay[d] = JSON.parse(JSON.stringify(sourceBreaks));
+                            applied.push(d);
+                        }
+                    });
+                    if (applied.length > 0) {
+                        this.setModalAlert('warning', `Pola istirahat ${sourceDay} disalin ke: ${applied.join(', ')}. Klik "Simpan & Terapkan Waktu" untuk menyimpan.`);
+                    }
+                },
+
+                saveTimeConfig() {
+                    const jpDur = parseInt(this.draftTimeConfig.jpDuration, 10);
+                    if (!this.draftTimeConfig.kbmStartTime) {
+                        this.setModalAlert('error', 'Jam Mulai KBM wajib diisi.');
+                        this.notify('error', 'Gagal Menyimpan Waktu', 'Jam Mulai KBM belum diisi.');
+                        return;
+                    }
+                    if (isNaN(jpDur) || jpDur < 15 || jpDur > 120) {
+                        this.setModalAlert('error', 'Durasi 1 JP harus berupa angka antara 15 hingga 120 menit.');
+                        this.notify('error', 'Gagal Menyimpan Waktu', 'Durasi 1 JP di luar rentang (15–120 menit).');
+                        return;
+                    }
+
+                    const cleanedByDay = {};
+                    const invalidBreaks = [];
+
+                    this.allDays.forEach(day => {
+                        const dayList = (this.draftTimeConfig.breaksByDay && this.draftTimeConfig.breaksByDay[day]) || [];
+                        const cleanedDayBreaks = [];
+
+                        dayList.forEach((brk, idx) => {
+                            const name = (brk.name || '').trim() || `ISTIRAHAT ${idx + 1}`;
+                            const startTime = (brk.startTime || '').trim();
+                            const endTime = (brk.endTime || '').trim();
+
+                            if (!startTime || !endTime) {
+                                invalidBreaks.push(`${day} - "${name}" (waktu mulai/selesai kosong)`);
+                                return;
+                            }
+
+                            const sMin = timeToMinutes(startTime);
+                            const eMin = timeToMinutes(endTime);
+                            if (eMin <= sMin) {
+                                invalidBreaks.push(`${day} - "${name}" (${startTime} - ${endTime}: jam selesai harus lebih besar dari jam mulai)`);
+                                return;
+                            }
+
+                            cleanedDayBreaks.push({
+                                name,
+                                startTime,
+                                endTime
+                            });
+                        });
+
+                        cleanedDayBreaks.sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+                        cleanedByDay[day] = cleanedDayBreaks;
+                    });
+
+                    if (invalidBreaks.length > 0) {
+                        const errMsg = `Periksa waktu jam istirahat berikut: ${invalidBreaks.join('; ')}.`;
+                        this.setModalAlert('error', errMsg);
+                        this.notify('error', 'Gagal Menyimpan Jam Istirahat', errMsg);
+                        return;
+                    }
+
+                    const nextConfig = {
+                        kbmStartTime: this.draftTimeConfig.kbmStartTime,
+                        jpDuration: jpDur,
+                        maxPeriodsRegular: this.draftTimeConfig.maxPeriodsRegular || 8,
+                        maxPeriodsFriday: this.draftTimeConfig.maxPeriodsFriday || 6,
+                        enableMorningActivities: Boolean(this.draftTimeConfig.enableMorningActivities),
+                        morningActivities: JSON.parse(JSON.stringify(this.draftTimeConfig.morningActivities || [])),
+                        breaksByDay: cleanedByDay
+                    };
+
+                    this.timeConfig = normalizeTimeConfig(nextConfig);
+                    this.draftTimeConfig = normalizeTimeConfig(nextConfig);
+
+                    const timeWrite = writeStorageSafe(TIME_STORAGE_KEY, JSON.stringify(this.timeConfig));
+                    this.saveData();
+
+                    const activeCount = this.activeDays.reduce((acc, d) => acc + (cleanedByDay[d]?.length || 0), 0);
+
+                    if (timeWrite.backend === 'localStorage') {
+                        this.notify('success', 'Jam Istirahat Per Hari Tersimpan', `${activeCount} sesi istirahat aktif di ${this.activeDays.length} hari tersimpan di localStorage.`);
+                    } else {
+                        this.notify('warning', 'Tersimpan Sementara', `Pengaturan istirahat per hari tersimpan di ${timeWrite.backend}.`);
+                    }
+                    this.showTimeModal = false;
+                },
+
+                addBreak() {
+                    const day = this.selectedBreakDay || 'Senin';
+                    if (!this.draftTimeConfig.breaksByDay[day]) {
+                        this.draftTimeConfig.breaksByDay[day] = [];
+                    }
+                    const idx = this.draftTimeConfig.breaksByDay[day].length + 1;
+                    this.draftTimeConfig.breaksByDay[day].push({
+                        name: `ISTIRAHAT ${idx}`,
+                        startTime: "10:00",
+                        endTime: "10:15"
+                    });
+                    this.setModalAlert('warning', `Baris "ISTIRAHAT ${idx}" ditambahkan pada hari ${day}. Klik "Simpan & Terapkan Waktu" untuk menyimpan perubahan.`);
+                    setTimeout(() => lucide.createIcons(), 30);
+                },
+
+                removeBreak(idx) {
+                    const day = this.selectedBreakDay || 'Senin';
+                    const list = this.draftTimeConfig.breaksByDay[day] || [];
+                    const removed = list[idx];
+                    list.splice(idx, 1);
+                    this.setModalAlert('warning', `Sesi "${removed?.name || 'Istirahat'}" pada hari ${day} dihapus dari daftar. Klik "Simpan & Terapkan Waktu" untuk menyimpan.`);
+                },
+
+                addMorningActivity() {
+                    if (!this.draftTimeConfig.morningActivities) this.draftTimeConfig.morningActivities = [];
+                    this.draftTimeConfig.morningActivities.push({
+                        day: "Selasa",
+                        title: "Literasi / Senam Pagi",
+                        startTime: "07:15",
+                        endTime: "07:45"
+                    });
+                    setTimeout(() => lucide.createIcons(), 30);
+                },
+
+                removeMorningActivity(idx) {
+                    this.draftTimeConfig.morningActivities.splice(idx, 1);
+                },
+
+                // Storage handlers
+                loadSavedData() {
+                    try {
+                        let raw = readStorageSafe(STORAGE_KEY);
+                        if (!raw) {
+                            for (const legacyKey of LEGACY_KEYS) {
+                                const legacyVal = readStorageSafe(legacyKey);
+                                if (legacyVal) {
+                                    raw = legacyVal;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (raw) {
+                            const parsed = JSON.parse(raw);
+                            this.rombelConfig = Object.assign(
+                                JSON.parse(JSON.stringify(DEFAULT_ROMBEL_CONFIG)),
+                                parsed.rombelConfig || {}
+                            );
+                            this.teachers = parsed.teachers || DEFAULT_TEACHERS;
+                            this.subjects = parsed.subjects || DEFAULT_SUBJECTS;
+                            this.schedule = parsed.schedule || generateDefaultSchedule(this.rombelConfig);
+                            this.workDays = parsed.workDays || 5;
+                            this.timeConfig = normalizeTimeConfig(parsed.timeConfig || {});
+                            this.schoolConfig = Object.assign(
+                                JSON.parse(JSON.stringify(DEFAULT_SCHOOL_CONFIG)),
+                                parsed.schoolConfig || {}
+                            );
+                        } else {
+                            this.resetToDefaults(false);
+                        }
+
+                        const dedicatedTimeRaw = readStorageSafe(TIME_STORAGE_KEY);
+                        if (dedicatedTimeRaw) {
+                            const parsedTime = JSON.parse(dedicatedTimeRaw);
+                            this.timeConfig = normalizeTimeConfig(parsedTime || {});
+                        }
+                    } catch (e) {
+                        console.error('Error loading roster data:', e);
+                        this.resetToDefaults(false);
+                        this.notify('warning', 'Data Dimuat Ulang ke Default', 'Terjadi kendala membaca data tersimpan sebelumnya.');
+                    }
+                },
+
+                saveData() {
+                    writeStorageSafe(TIME_STORAGE_KEY, JSON.stringify(this.timeConfig));
+
+                    try {
+                        if (typeof window !== 'undefined' && window.localStorage) {
+                            LEGACY_KEYS.forEach(k => {
+                                try { window.localStorage.removeItem(k); } catch (_) {}
+                            });
+                        }
+                    } catch (_) {}
+
+                    const payload = {
+                        rombelConfig: this.rombelConfig,
+                        teachers: this.teachers,
+                        subjects: this.subjects,
+                        schedule: this.schedule,
+                        workDays: this.workDays,
+                        timeConfig: this.timeConfig,
+                        schoolConfig: this.schoolConfig
+                    };
+
+                    const res = writeStorageSafe(STORAGE_KEY, JSON.stringify(payload));
+                    this.schedulePush();
+                    if (res.backend !== 'localStorage') {
+                        const slimPayload = Object.assign({}, payload, {
+                            schoolConfig: Object.assign({}, this.schoolConfig, { govLogo: '', schoolLogo: '' })
+                        });
+                        try {
+                            if (typeof window !== 'undefined' && window.localStorage) {
+                                window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slimPayload));
+                                return { ok: true, backend: 'localStorage', logoTrimmed: true };
+                            }
+                        } catch (_) {}
+                    }
+                    return res;
+                },
+
+                resetToDefaults(showToast = true) {
+                    this.rombelConfig = JSON.parse(JSON.stringify(DEFAULT_ROMBEL_CONFIG));
+                    this.teachers = JSON.parse(JSON.stringify(DEFAULT_TEACHERS));
+                    this.subjects = JSON.parse(JSON.stringify(DEFAULT_SUBJECTS));
+                    this.schedule = generateDefaultSchedule(this.rombelConfig);
+                    this.workDays = 5;
+                    this.timeConfig = normalizeTimeConfig(DEFAULT_TIME_CONFIG);
+                    this.schoolConfig = JSON.parse(JSON.stringify(DEFAULT_SCHOOL_CONFIG));
+                    this.ensureValidSelectedClass();
+                    const res = this.saveData();
+                    this.recalculateConflicts();
+                    if (showToast) {
+                        if (res.ok) {
+                            this.notify('success', 'Reset Berhasil', 'Seluruh data roster, nama satuan pendidikan SMP, dan pengaturan jam dikembalikan ke bawaan.');
+                        } else {
+                            this.notify('error', 'Reset Gagal', 'Tidak dapat menyimpan data bawaan ke browser.');
+                        }
+                    }
+                },
+
+                confirmReset() {
+                    if (!this.guard(() => this.confirmReset())) return;
+                    if (confirm("Apakah Anda yakin ingin mengembalikan seluruh data roster, rombel, mata pelajaran (termasuk KKA), nama satuan pendidikan SMP, kepala sekolah, logo, dan pengaturan jam ke pengaturan awal?")) {
+                        this.resetToDefaults(true);
+                    }
+                },
+
+                exportData() {
+                    try {
+                        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+                            rombelConfig: this.rombelConfig,
+                            teachers: this.teachers,
+                            subjects: this.subjects,
+                            schedule: this.schedule,
+                            workDays: this.workDays,
+                            timeConfig: this.timeConfig,
+                            schoolConfig: this.schoolConfig
+                        }, null, 2));
+                        const downloadAnchor = document.createElement('a');
+                        downloadAnchor.setAttribute("href", dataStr);
+                        downloadAnchor.setAttribute("download", `Roster_SMP_${new Date().toISOString().slice(0,10)}.json`);
+                        document.body.appendChild(downloadAnchor);
+                        downloadAnchor.click();
+                        downloadAnchor.remove();
+                        this.notify('success', 'Ekspor Berhasil', 'File cadangan JSON berhasil diunduh.');
+                    } catch (e) {
+                        this.notify('error', 'Ekspor Gagal', 'Terjadi kesalahan saat mengekspor data.');
+                    }
                 },
 
                 importData(event) {

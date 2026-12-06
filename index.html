@@ -1659,7 +1659,7 @@
 
             <form x-show="!authChecking" x-cloak @submit.prevent="submitLogin()" class="p-6 space-y-3 text-xs">
                 <p class="text-slate-600">Masuk untuk melihat dan mencetak jadwal. Akun admin dapat mengedit data.</p>
-                <input type="email" x-model="loginForm.email" required placeholder="Email" autocomplete="username"
+                <input type="text" x-model="loginForm.email" required placeholder="Username (guru / admin)" autocomplete="username"
                        class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-semibold text-slate-800 focus:ring-emerald-500">
                 <input type="password" x-model="loginForm.password" required placeholder="Password" autocomplete="current-password"
                        class="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-semibold text-slate-800 focus:ring-emerald-500">
@@ -2126,8 +2126,15 @@
                     this.loginForm.loading = true;
                     this.loginForm.error = '';
                     try {
+                        const USERNAME_EMAIL_MAP = {
+                            'guru': 'guru@5rumbia.jpt.id',
+                            'admin': 'smpn.05.rumbia@gmail.com',
+                            'smpn.05.rumbia': 'smpn.05.rumbia@gmail.com'
+                        };
+                        const rawInput = (this.loginForm.email || '').trim();
+                        const mappedEmail = USERNAME_EMAIL_MAP[rawInput.toLowerCase()] || rawInput;
                         const { data, error } = await sbClient.auth.signInWithPassword({
-                            email: (this.loginForm.email || '').trim(),
+                            email: mappedEmail,
                             password: this.loginForm.password || ''
                         });
                         if (error) throw error;
@@ -2139,7 +2146,7 @@
                             this.notify('success', 'Login Admin', 'Anda dapat mengedit jadwal. Perubahan otomatis tersimpan ke server.');
                         }
                     } catch (e) {
-                        this.loginForm.error = 'Email atau password salah.';
+                        this.loginForm.error = 'Username atau password salah.';
                         this.loginForm.password = '';
                     } finally {
                         this.loginForm.loading = false;

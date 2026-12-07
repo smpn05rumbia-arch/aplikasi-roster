@@ -2269,7 +2269,7 @@
                 },
 
                 async logoutAll() {
-                    try { if (sbClient) await sbClient.auth.signOut(); } catch (_) {}
+                    try { if (sbClient) await sbClient.auth.signOut({ scope: 'local' }); } catch (_) {}
                     this.unlocked = false;
                     this.showSlotModal = false;
                     this.showSchoolModal = false;
